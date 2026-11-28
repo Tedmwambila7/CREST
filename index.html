@@ -590,6 +590,11 @@
           <div class="input-wrapper"><i class="fas fa-user"></i><input id="registerName" type="text" maxlength="100" autocomplete="name" placeholder="Your full name"></div>
           <label>Phone Number</label>
           <div class="input-wrapper"><i class="fas fa-phone"></i><input id="registerPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="e.g. 0888123456"></div>
+          <label>Profile Picture (optional)</label>
+          <div style="display:flex;align-items:center;gap:14px;margin:8px 0 16px;flex-wrap:wrap;">
+            <img id="registerPhotoPreview" alt="Profile picture preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Ccircle cx='40' cy='40' r='40' fill='%231e293b'/%3E%3Ccircle cx='40' cy='30' r='14' fill='%2394a3b8'/%3E%3Cpath d='M14 72c3-16 13-24 26-24s23 8 26 24' fill='%2394a3b8'/%3E%3C/svg%3E" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid rgba(148,163,184,.45);">
+            <div><input id="registerPhoto" type="file" accept="image/jpeg,image/png,image/webp" style="max-width:230px;"><small style="display:block;color:var(--text-muted);margin-top:5px;">JPG, PNG or WEBP · maximum 5 MB</small></div>
+          </div>
           <label>Create Password</label>
           <div class="input-wrapper"><i class="fas fa-lock"></i><input id="registerPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></div>
           <label>Confirm Password</label>
@@ -738,7 +743,8 @@
       <div class="crest-student-hero-copy">
         <div class="crest-welcome-kicker"><i class="fas fa-graduation-cap"></i> CREST ACADEMY • STUDENT PORTAL</div>
         <p class="crest-hero-eyebrow">A place to learn, grow and achieve</p>
-        <h1>Welcome back,<br><span id="studentDisplayName">Student</span><span class="crest-hero-wave"> 👋</span></h1>
+        <h1>Welcome back,<br><img id="crestStudentAvatar" alt="Your profile picture" style="display:none;width:46px;height:46px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:8px;border:2px solid rgba(255,255,255,.7);"><span id="studentDisplayName">Student</span><span class="crest-hero-wave"> 👋</span></h1>
+        <div style="margin:8px 0 14px;"><button type="button" onclick="document.getElementById('crestProfilePhotoInput').click()" style="border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:inherit;border-radius:20px;padding:7px 12px;cursor:pointer;font-size:12px;"><i class="fas fa-camera"></i> Change profile picture</button><input id="crestProfilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handleStudentProfilePhoto(this)"></div>
         <p class="crest-hero-description">Your learning journey continues here. Find your lessons, stay on top of assignments, prepare for examinations and celebrate every step forward.</p>
         <div class="crest-hero-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="text" id="searchBox" placeholder="Search books, subjects, notes or past papers…" oninput="searchBooks()" /><span class="crest-search-hint">Search</span></div>
         <div class="crest-hero-values"><span><i class="fas fa-book-open"></i> Learn</span><span><i class="fas fa-lightbulb"></i> Discover</span><span><i class="fas fa-trophy"></i> Excel</span></div>
@@ -1725,6 +1731,7 @@
       document.getElementById('crestChatWidget').style.display = on ? 'block' : 'none';
       if (on) {
         document.getElementById('studentDisplayName').textContent = studentSession.name;
+        refreshStudentProfilePhoto();
         const n = document.getElementById('panelStudentName'); if (n && !n.value) n.value = studentSession.name;
       }
       // Keep the floating My Uploads shortcut in step with login/logout immediately.
@@ -1739,26 +1746,90 @@
       authMsg(''); applySession(); loadCatalog(); loadWork(); pullChat(); syncGoogleContent();
     }
 
+    document.addEventListener('DOMContentLoaded', function() {
+      const photoInput = document.getElementById('registerPhoto');
+      if (photoInput) photoInput.addEventListener('change', function() {
+        const file = this.files && this.files[0]; if (!file) return;
+        if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5*1024*1024) { authMsg('Choose a JPG, PNG or WEBP picture smaller than 5 MB.'); this.value=''; return; }
+        const preview = document.getElementById('registerPhotoPreview');
+        if (preview) preview.src = URL.createObjectURL(file);
+      });
+    });
+
+    async function uploadRegistrationPhoto(registrationId, phone, file) {
+      const fd = new FormData();
+      fd.append('action', 'registration-photo-upload');
+      fd.append('registration_id', registrationId);
+      fd.append('phone', normPhone(phone));
+      fd.append('file', file, file.name || 'profile-picture');
+      const r = await fetch(SUPABASE_URL.replace(/\\/+$/, '') + '/functions/v1/crest-file-storage', { method: 'POST', headers: { apikey: SUPABASE_KEY }, body: fd });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.ok) throw new Error(d.error || 'Profile picture upload failed.');
+      return d;
+    }
+
     async function handleStudentRegistration() {
       const name = document.getElementById('registerName').value.trim();
       const phone = document.getElementById('registerPhone').value.trim();
       const password = document.getElementById('registerPassword').value;
       const confirmPassword = document.getElementById('registerConfirmPassword').value;
-      if (!name || !phone || !password || !confirmPassword) return authMsg('Complete all fields before submitting.');
+      const photoInput = document.getElementById('registerPhoto');
+      const photo = photoInput && photoInput.files ? photoInput.files[0] : null;
+      if (!name || !phone || !password || !confirmPassword) return authMsg('Complete all required fields before submitting.');
       if (password.length < 8) return authMsg('Your password must contain at least 8 characters.');
       if (password !== confirmPassword) return authMsg('The passwords do not match.');
+      if (photo && (!['image/jpeg','image/png','image/webp'].includes(photo.type) || photo.size > 5*1024*1024)) return authMsg('Choose a JPG, PNG or WEBP picture smaller than 5 MB.');
       const btn = document.getElementById('registerBtn'); btn.disabled = true; btn.textContent = 'Submitting…';
       authMsg('Submitting your registration…', true);
       try {
         const result = await rpc('student_register', { p_name: name, p_phone: normPhone(phone), p_password: password });
         document.getElementById('registerPassword').value = '';
         document.getElementById('registerConfirmPassword').value = '';
-        authMsg((result && result.message) || 'Registration submitted. Wait for admin approval.', true);
+        if (photo && result && result.registration_id) {
+          btn.textContent = 'Uploading picture…';
+          try {
+            await uploadRegistrationPhoto(result.registration_id, phone, photo);
+            authMsg('Registration and profile picture submitted. Wait for admin approval.', true);
+          } catch (photoError) {
+            authMsg('Your registration was submitted, but the picture did not upload: ' + photoError.message + ' You can add it after approval.', false);
+          }
+        } else {
+          authMsg((result && result.message) || 'Registration submitted. Wait for admin approval.', true);
+        }
         btn.textContent = 'Registration Submitted';
       } catch (e) {
         authMsg(/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Could not connect. Check your internet and try again.' : e.message);
         btn.disabled = false; btn.textContent = 'Submit Registration';
       }
+    }
+
+    async function refreshStudentProfilePhoto() {
+      if (!studentSession || !studentSession.token) return;
+      const img = document.getElementById('crestStudentAvatar'); if (!img) return;
+      try {
+        const r = await fetch(SUPABASE_URL.replace(/\\/+$/, '') + '/functions/v1/crest-file-storage', { method:'POST', headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'}, body:JSON.stringify({role:'student',session_token:studentSession.token,action:'profile-get'}) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.signedUrl) { img.src = d.signedUrl; img.style.display = 'inline-block'; }
+        else { img.removeAttribute('src'); img.style.display = 'none'; }
+      } catch(e) { console.warn('Profile photo could not be loaded', e); }
+    }
+
+    async function handleStudentProfilePhoto(input) {
+      const file = input && input.files ? input.files[0] : null;
+      if (!file || !studentSession) return;
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5*1024*1024) {
+        authMsg('Choose a JPG, PNG or WEBP picture smaller than 5 MB.'); input.value=''; return;
+      }
+      const fd = new FormData(); fd.append('role','student'); fd.append('session_token',studentSession.token); fd.append('action','profile-upload'); fd.append('file',file,file.name||'profile-picture');
+      try {
+        authMsg('Uploading profile picture…',true);
+        const r = await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY},body:fd});
+        const d = await r.json().catch(()=>({}));
+        if (!r.ok || !d.ok) throw new Error(d.error||'Picture upload failed.');
+        await refreshStudentProfilePhoto();
+        authMsg('Profile picture updated.',true);
+      } catch(e) { authMsg(e.message); }
+      finally { input.value=''; }
     }
 
     async function handleStudentLogin() {
