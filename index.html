@@ -1762,7 +1762,7 @@
       fd.append('registration_id', registrationId);
       fd.append('phone', normPhone(phone));
       fd.append('file', file, file.name || 'profile-picture');
-      const r = await fetch(SUPABASE_URL.replace(/\\/+$/, '') + '/functions/v1/crest-file-storage', { method: 'POST', headers: { apikey: SUPABASE_KEY }, body: fd });
+      const r = await fetch(SUPABASE_URL + '/functions/v1/crest-file-storage', { method: 'POST', headers: { apikey: SUPABASE_KEY }, body: fd });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.ok) throw new Error(d.error || 'Profile picture upload failed.');
       return d;
@@ -1807,7 +1807,7 @@
       if (!studentSession || !studentSession.token) return;
       const img = document.getElementById('crestStudentAvatar'); if (!img) return;
       try {
-        const r = await fetch(SUPABASE_URL.replace(/\\/+$/, '') + '/functions/v1/crest-file-storage', { method:'POST', headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'}, body:JSON.stringify({role:'student',session_token:studentSession.token,action:'profile-get'}) });
+        const r = await fetch(SUPABASE_URL + '/functions/v1/crest-file-storage', { method:'POST', headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'}, body:JSON.stringify({role:'student',session_token:studentSession.token,action:'profile-get'}) });
         const d = await r.json().catch(() => ({}));
         if (r.ok && d.signedUrl) { img.src = d.signedUrl; img.style.display = 'inline-block'; }
         else { img.removeAttribute('src'); img.style.display = 'none'; }
@@ -1823,7 +1823,7 @@
       const fd = new FormData(); fd.append('role','student'); fd.append('session_token',studentSession.token); fd.append('action','profile-upload'); fd.append('file',file,file.name||'profile-picture');
       try {
         const statusEl = document.getElementById('crestProfilePhotoStatus'); if (statusEl) statusEl.textContent = 'Uploading picture…';
-        const r = await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY},body:fd});
+        const r = await fetch(SUPABASE_URL+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY},body:fd});
         const d = await r.json().catch(()=>({}));
         if (!r.ok || !d.ok) throw new Error(d.error||'Picture upload failed.');
         await refreshStudentProfilePhoto();
