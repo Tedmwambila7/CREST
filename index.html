@@ -577,8 +577,26 @@
         </div>
 
         <button class="submit-btn" id="loginBtn" onclick="handleStudentLogin()">Sign In to Dashboard</button>
-        <div class="toggle-text" style="cursor:default;">No account yet? Contact <span>Sir Taydayo on 0987112150</span></div>
+        <div class="toggle-text" onclick="switchAuthState('register')">New student? <span>Create an account</span></div>
+        <div class="toggle-text" style="cursor:default;margin-top:8px;">Need help? Contact <span>Sir Taydayo on 0987112150</span></div>
         <div style="text-align:center;margin-top:14px;font-size:12px;display:flex;justify-content:center;gap:18px;flex-wrap:wrap;"><a href="teacher-login.html" style="color:#34d399;font-weight:700;text-decoration:none;"><i class="fas fa-chalkboard-user"></i> Teacher? Sign in here</a><a href="admin.html" style="color:#38bdf8;font-weight:600;text-decoration:none;"><i class="fas fa-user-shield"></i> Admin? Sign in here</a><a href="parent-portal.html" style="color:#fbbf24;font-weight:700;text-decoration:none;"><i class="fas fa-people-roof"></i> Parent / Guardian Portal</a></div>
+      </div>
+
+      <div id="auth-state-register" style="display:none;">
+        <h2>Create Student Account</h2>
+        <p>Submit your details. Your account will only become active after the administrator approves it and assigns your class.</p>
+        <div class="auth-form-group">
+          <label>Full Name</label>
+          <div class="input-wrapper"><i class="fas fa-user"></i><input id="registerName" type="text" maxlength="100" autocomplete="name" placeholder="Your full name"></div>
+          <label>Phone Number</label>
+          <div class="input-wrapper"><i class="fas fa-phone"></i><input id="registerPhone" type="tel" maxlength="20" autocomplete="tel" placeholder="e.g. 0888123456"></div>
+          <label>Create Password</label>
+          <div class="input-wrapper"><i class="fas fa-lock"></i><input id="registerPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="At least 8 characters"></div>
+          <label>Confirm Password</label>
+          <div class="input-wrapper"><i class="fas fa-shield-halved"></i><input id="registerConfirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" placeholder="Enter password again" onkeydown="if(event.key==='Enter')handleStudentRegistration()"></div>
+        </div>
+        <button class="submit-btn" id="registerBtn" onclick="handleStudentRegistration()">Submit Registration</button>
+        <div class="toggle-text" onclick="switchAuthState('login')">Already registered? <span>Sign in</span></div>
       </div>
 
       <div id="auth-state-forgot" style="display: none;">
@@ -1696,7 +1714,7 @@
       e.style.color = ok ? '#10b981' : '';
     }
     function switchAuthState(state) {
-      ['login', 'forgot'].forEach(x => { document.getElementById('auth-state-' + x).style.display = x === state ? 'block' : 'none'; });
+      ['login', 'register', 'forgot'].forEach(x => { const panel = document.getElementById('auth-state-' + x); if (panel) panel.style.display = x === state ? 'block' : 'none'; });
       authMsg('');
     }
     function toggleAuthState(state) { switchAuthState(state); }
@@ -1719,6 +1737,28 @@
       localStorage.setItem('crestStudentSession', JSON.stringify(sess));
       ['loginName', 'loginPhone', 'loginPassword'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
       authMsg(''); applySession(); loadCatalog(); loadWork(); pullChat(); syncGoogleContent();
+    }
+
+    async function handleStudentRegistration() {
+      const name = document.getElementById('registerName').value.trim();
+      const phone = document.getElementById('registerPhone').value.trim();
+      const password = document.getElementById('registerPassword').value;
+      const confirmPassword = document.getElementById('registerConfirmPassword').value;
+      if (!name || !phone || !password || !confirmPassword) return authMsg('Complete all fields before submitting.');
+      if (password.length < 8) return authMsg('Your password must contain at least 8 characters.');
+      if (password !== confirmPassword) return authMsg('The passwords do not match.');
+      const btn = document.getElementById('registerBtn'); btn.disabled = true; btn.textContent = 'Submitting…';
+      authMsg('Submitting your registration…', true);
+      try {
+        const result = await rpc('student_register', { p_name: name, p_phone: normPhone(phone), p_password: password });
+        document.getElementById('registerPassword').value = '';
+        document.getElementById('registerConfirmPassword').value = '';
+        authMsg((result && result.message) || 'Registration submitted. Wait for admin approval.', true);
+        btn.textContent = 'Registration Submitted';
+      } catch (e) {
+        authMsg(/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Could not connect. Check your internet and try again.' : e.message);
+        btn.disabled = false; btn.textContent = 'Submit Registration';
+      }
     }
 
     async function handleStudentLogin() {
