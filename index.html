@@ -744,7 +744,7 @@
         <div class="crest-welcome-kicker"><i class="fas fa-graduation-cap"></i> CREST ACADEMY • STUDENT PORTAL</div>
         <p class="crest-hero-eyebrow">A place to learn, grow and achieve</p>
         <h1>Welcome back,<br><img id="crestStudentAvatar" alt="Your profile picture" style="display:none;width:46px;height:46px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:8px;border:2px solid rgba(255,255,255,.7);"><span id="studentDisplayName">Student</span><span class="crest-hero-wave"> 👋</span></h1>
-        <div style="margin:8px 0 14px;"><button type="button" onclick="document.getElementById('crestProfilePhotoInput').click()" style="border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:inherit;border-radius:20px;padding:7px 12px;cursor:pointer;font-size:12px;"><i class="fas fa-camera"></i> Change profile picture</button><input id="crestProfilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handleStudentProfilePhoto(this)"></div>
+        <div style="margin:8px 0 14px;"><button type="button" onclick="document.getElementById('crestProfilePhotoInput').click()" style="border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:inherit;border-radius:20px;padding:7px 12px;cursor:pointer;font-size:12px;"><i class="fas fa-camera"></i> Change profile picture</button><small id="crestProfilePhotoStatus" style="display:block;margin-top:5px;font-size:11px;"></small><input id="crestProfilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handleStudentProfilePhoto(this)"></div>
         <p class="crest-hero-description">Your learning journey continues here. Find your lessons, stay on top of assignments, prepare for examinations and celebrate every step forward.</p>
         <div class="crest-hero-search"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><input type="text" id="searchBox" placeholder="Search books, subjects, notes or past papers…" oninput="searchBooks()" /><span class="crest-search-hint">Search</span></div>
         <div class="crest-hero-values"><span><i class="fas fa-book-open"></i> Learn</span><span><i class="fas fa-lightbulb"></i> Discover</span><span><i class="fas fa-trophy"></i> Excel</span></div>
@@ -1822,13 +1822,13 @@
       }
       const fd = new FormData(); fd.append('role','student'); fd.append('session_token',studentSession.token); fd.append('action','profile-upload'); fd.append('file',file,file.name||'profile-picture');
       try {
-        authMsg('Uploading profile picture…',true);
+        const status = document.getElementById('crestProfilePhotoStatus'); if (status) status.textContent = 'Uploading picture…';
         const r = await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY},body:fd});
         const d = await r.json().catch(()=>({}));
         if (!r.ok || !d.ok) throw new Error(d.error||'Picture upload failed.');
         await refreshStudentProfilePhoto();
-        authMsg('Profile picture updated.',true);
-      } catch(e) { authMsg(e.message); }
+        const status = document.getElementById('crestProfilePhotoStatus'); if (status) status.textContent = 'Profile picture updated.';
+      } catch(e) { const status = document.getElementById('crestProfilePhotoStatus'); if (status) status.textContent = e.message; }
       finally { input.value=''; }
     }
 
