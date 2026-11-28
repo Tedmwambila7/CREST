@@ -1822,7 +1822,7 @@
       }
       const fd = new FormData(); fd.append('role','student'); fd.append('session_token',studentSession.token); fd.append('action','profile-upload'); fd.append('file',file,file.name||'profile-picture');
       try {
-        const status = document.getElementById('crestProfilePhotoStatus'); if (status) status.textContent = 'Uploading picture…';
+        const statusEl = document.getElementById('crestProfilePhotoStatus'); if (statusEl) statusEl.textContent = 'Uploading picture…';
         const r = await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY},body:fd});
         const d = await r.json().catch(()=>({}));
         if (!r.ok || !d.ok) throw new Error(d.error||'Picture upload failed.');
