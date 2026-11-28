@@ -227,10 +227,10 @@ begin
 end $$;
 
 -- ===================== ADMIN LOGIN =====================
--- The administrator credential is created and managed in the live database.
--- Never place a real password in this public setup script.
--- Re-running this setup file will NOT reset or replace the existing admin key.
-insert into crest_settings (key, value)
-values ('admin_key', extensions.crypt('SET_YOUR_PRIVATE_ADMIN_KEY_HERE', extensions.gen_salt('bf')))
-on conflict (key) do nothing;
+-- For a fresh installation, create your private admin key directly in the
+-- Supabase SQL Editor. Never commit a real password or a public placeholder.
+-- Example (replace the value privately before running):
+-- insert into crest_settings (key,value)
+-- values ('admin_key', extensions.crypt('your-private-name|your-private-password', extensions.gen_salt('bf')));
+-- Do not run an upsert here: re-running setup must never reset admin access.
 -- ==============================================================
