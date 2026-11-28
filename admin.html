@@ -2848,6 +2848,14 @@ document.addEventListener('DOMContentLoaded',()=>{if(sessionStorage.getItem('cre
 </script>
 
   
+  <section class="panel-card" id="crestStudentApprovals" style="margin:0 0 36px;">
+    <h3><i class="fa-solid fa-user-check" style="color:var(--accent-primary);"></i> Student Account Approval</h3>
+    <p style="color:var(--text-muted);font-size:13px;">Review new student sign-up requests. Select the student's official form before approving. Approved students can then sign in using their phone number and password.</p>
+    <div id="crestPendingRegistrations" style="display:grid;gap:10px;"><p style="color:var(--text-muted);">Loading registration requests…</p></div>
+    <div id="crestPendingNotice" class="status-msg" style="display:none;margin-top:12px;"></div>
+  </section>
+  <script src="student-registration-admin.js?v=1"></script>
+
   <section class="panel-card" id="crestClassManagement" style="margin:0 0 36px;">
     <h3><i class="fa-solid fa-users" style="color:var(--accent-primary);"></i> Class Management · Student Registration</h3>
     <p style="color:var(--text-muted);font-size:13px;">Assign or change each student's official form. Students cannot change this themselves.</p>
