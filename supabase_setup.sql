@@ -226,9 +226,11 @@ begin
   return true;
 end $$;
 
--- ===================== ADMIN LOGIN — EDIT THESE TWO THINGS =====================
--- Format is:  'admin name in lowercase|your password'
+-- ===================== ADMIN LOGIN =====================
+-- The administrator credential is created and managed in the live database.
+-- Never place a real password in this public setup script.
+-- Re-running this setup file will NOT reset or replace the existing admin key.
 insert into crest_settings (key, value)
-values ('admin_key', extensions.crypt('sir taydayo|crest2026', extensions.gen_salt('bf')))
-on conflict (key) do update set value = excluded.value;
--- ===============================================================================
+values ('admin_key', extensions.crypt('SET_YOUR_PRIVATE_ADMIN_KEY_HERE', extensions.gen_salt('bf')))
+on conflict (key) do nothing;
+-- ==============================================================
