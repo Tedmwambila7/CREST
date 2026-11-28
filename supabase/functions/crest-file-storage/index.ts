@@ -31,6 +31,51 @@ Deno.serve(async(req:Request)=>{
   const admin=role==="admin",phone=String(person.phone||""),teacherId=String(person.id||"");
   const forms=Array.isArray(person.forms)?person.forms.map(String):[];
   const action=String(b.action||""),bucket=String(b.bucket||"");
+  if(action==="profile-get"){
+   const profileBucket="crest-private-records";let path="";
+   if(role==="student"){const {data,error}=await db.from("crest_students").select("profile_photo_path").eq("phone",phone).maybeSingle();if(error)return json({error:"Could not load profile."},400);path=String(data?.profile_photo_path||"");}
+   else if(role==="teacher"){const {data,error}=await db.from("crest_teacher_accounts").select("profile_photo_path").eq("id",teacherId).maybeSingle();if(error)return json({error:"Could not load profile."},400);path=String(data?.profile_photo_path||"");}
+   else {const {data,error}=await db.from("crest_settings").select("value").eq("key","admin_profile_photo_path").maybeSingle();if(error)return json({error:"Could not load profile."},400);path=String(data?.value||"");}
+   if(!path)return json({ok:true,path:null,signedUrl:null});
+   const allowed=role==="student"?path.startsWith("students/"+phone+"/profile/"):role==="teacher"?path.startsWith("pending/teachers/"+teacherId+"/profile/"):path.startsWith("admin/profile/");
+   if(!allowed)return json({error:"Profile photo path is invalid."},403);
+   const {data,error}=await db.storage.from(profileBucket).createSignedUrl(path,3600);
+   if(error||!data?.signedUrl)return json({error:error?.message||"Could not create profile photo link."},400);
+   return json({ok:true,path,signedUrl:data.signedUrl,expiresIn:3600});
+  }
+  if(action==="profile-upload"){
+   if(!file)return json({error:"Choose a profile picture first."},400);
+   if(!["image/jpeg","image/png","image/webp"].includes(file.type))return json({error:"Use a JPG, PNG or WEBP image."},400);
+   if(file.size>5*1024*1024)return json({error:"Profile pictures must be 5 MB or smaller."},400);
+   const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+   const folder=role==="student"?"students/"+phone+"/profile":role==="teacher"?"pending/teachers/"+teacherId+"/profile":"admin/profile";
+   const path=folder+"/"+crypto.randomUUID()+"."+ext,profileBucket="crest-private-records";
+   const {error:uploadError}=await db.storage.from(profileBucket).upload(path,file,{contentType:file.type,cacheControl:"3600",upsert:false});
+   if(uploadError)return json({error:uploadError.message},400);
+   let oldPath="";
+   if(role==="student"){
+    const {data,error}=await db.from("crest_students").select("profile_photo_path").eq("phone",phone).maybeSingle();
+    if(error){await db.storage.from(profileBucket).remove([path]);return json({error:"Could not update student profile."},400);}
+    oldPath=String(data?.profile_photo_path||"");
+    const {error:updateError}=await db.from("crest_students").update({profile_photo_path:path}).eq("phone",phone);
+    if(updateError){await db.storage.from(profileBucket).remove([path]);return json({error:updateError.message},400);}
+   }else if(role==="teacher"){
+    const {data,error}=await db.from("crest_teacher_accounts").select("profile_photo_path").eq("id",teacherId).maybeSingle();
+    if(error){await db.storage.from(profileBucket).remove([path]);return json({error:"Could not update teacher profile."},400);}
+    oldPath=String(data?.profile_photo_path||"");
+    const {error:updateError}=await db.from("crest_teacher_accounts").update({profile_photo_path:path}).eq("id",teacherId);
+    if(updateError){await db.storage.from(profileBucket).remove([path]);return json({error:updateError.message},400);}
+   }else{
+    const {data}=await db.from("crest_settings").select("value").eq("key","admin_profile_photo_path").maybeSingle();
+    oldPath=String(data?.value||"");
+    const {error:updateError}=await db.from("crest_settings").upsert({key:"admin_profile_photo_path",value:path},{onConflict:"key"});
+    if(updateError){await db.storage.from(profileBucket).remove([path]);return json({error:updateError.message},400);}
+   }
+   if(oldPath&&oldPath!==path)await db.storage.from(profileBucket).remove([oldPath]);
+   const {data,error}=await db.storage.from(profileBucket).createSignedUrl(path,3600);
+   if(error||!data?.signedUrl)return json({ok:true,path,signedUrl:null});
+   return json({ok:true,path,signedUrl:data.signedUrl,expiresIn:3600});
+  }
   if(!buckets.has(bucket))return json({error:"Unknown storage area."},400);
   const canRead=async(path:string)=>{
    if(admin)return true;
