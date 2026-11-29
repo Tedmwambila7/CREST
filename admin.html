@@ -582,7 +582,14 @@
       if (!r.ok) throw new Error((data && (data.message || data.hint)) || ('Request failed (' + r.status + ')'));
       return data;
     }
-    function adminKey() { return sessionStorage.getItem('crestAdminKey') || ''; }
+    function adminKey() {
+      const saved = sessionStorage.getItem('crestAdminKey') || '';
+      const splitAt = saved.indexOf('|');
+      if (splitAt < 0) return saved;
+      const canonical = saved.slice(0, splitAt).toLowerCase().replace(/\s+/g, ' ').trim() + saved.slice(splitAt);
+      if (canonical !== saved) sessionStorage.setItem('crestAdminKey', canonical);
+      return canonical;
+    }
     async function aItems(coll) { return (await rpc('admin_items', { p_key: adminKey(), p_coll: coll })) || []; }
     async function aPut(coll, item) { await rpc('admin_put_item', { p_key: adminKey(), p_coll: coll, p_item: item }); }
     const CHAT_KEEP = 250;
