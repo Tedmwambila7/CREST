@@ -2429,7 +2429,7 @@
     const saved = sessionStorage.getItem('crestAdminKey') || '';
     const splitAt = saved.indexOf('|');
     if (splitAt < 0) return saved;
-    return saved.slice(0, splitAt).toLowerCase().replace(/\\s+/g, ' ').trim() + saved.slice(splitAt);
+    return saved.slice(0, splitAt).toLowerCase().replace(/\s+/g, ' ').trim() + saved.slice(splitAt);
   }
   function ttStatus(message, good) {
     const box = el('crestTtStatus');
