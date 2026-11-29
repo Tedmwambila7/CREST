@@ -2425,6 +2425,12 @@
   ];
   let ttRows = [];
   const el = id => document.getElementById(id);
+  function ttAdminKey() {
+    const saved = sessionStorage.getItem('crestAdminKey') || '';
+    const splitAt = saved.indexOf('|');
+    if (splitAt < 0) return saved;
+    return saved.slice(0, splitAt).toLowerCase().replace(/\\s+/g, ' ').trim() + saved.slice(splitAt);
+  }
   function ttStatus(message, good) {
     const box = el('crestTtStatus');
     if (!box) return;
@@ -2476,14 +2482,14 @@
       const id = b.getAttribute('data-tt-delete');
       if (!confirm('Delete this timetable lesson?')) return;
       try {
-        await rpc('crest_timetable_admin_delete', {p_key: adminKey(), p_id: id});
+        await rpc('crest_timetable_admin_delete', {p_key: ttAdminKey(), p_id: id});
         ttStatus('Lesson deleted.', true); await window.crestTtLoad();
       } catch (e) { ttStatus('Could not delete lesson: ' + e.message, false); }
     }));
   }
   window.crestTtLoad = async function () {
     try {
-      ttRows = await rpc('crest_timetable_admin_list', {p_key: adminKey()}) || [];
+      ttRows = await rpc('crest_timetable_admin_list', {p_key: ttAdminKey()}) || [];
       ttRender(); ttStatus('Loaded ' + ttRows.length + ' timetable entries.', true);
     } catch (e) { ttStatus('Could not load timetable: ' + e.message, false); }
   };
@@ -2498,7 +2504,7 @@
     if (!entry.subject) return ttStatus('Please enter a subject.', false);
     if (!entry.start_time || !entry.end_time || entry.end_time <= entry.start_time) return ttStatus('Please enter a valid start and end time.', false);
     try {
-      await rpc('crest_timetable_admin_save', {p_key: adminKey(), p_entry: entry});
+      await rpc('crest_timetable_admin_save', {p_key: ttAdminKey(), p_entry: entry});
       ttStatus('Lesson saved successfully.', true); window.crestTtClearForm(); await window.crestTtLoad();
     } catch (e) { ttStatus('Could not save lesson: ' + e.message, false); }
   };
@@ -2506,7 +2512,7 @@
     const action = published ? 'publish' : 'unpublish';
     if (!confirm('Are you sure you want to ' + action + ' every timetable entry?')) return;
     try {
-      const count = await rpc('crest_timetable_admin_publish_all', {p_key: adminKey(), p_published: published});
+      const count = await rpc('crest_timetable_admin_publish_all', {p_key: ttAdminKey(), p_published: published});
       ttStatus((published?'Published ':'Unpublished ') + count + ' entries.', true); await window.crestTtLoad();
     } catch (e) { ttStatus('Could not update publication status: ' + e.message, false); }
   };
@@ -2522,7 +2528,7 @@
       for (const day of ttDays) {
         for (const slot of ttSlots) {
           await rpc('crest_timetable_admin_save', {
-            p_key: adminKey(),
+            p_key: ttAdminKey(),
             p_entry: {day,period:slot.p,start_time:slot.s,end_time:slot.e,
               subject:subjects[day][slot.p-1],teacher:'',room:'',published:false}
           });
