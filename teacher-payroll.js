@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const URL = "https://otjybdiyoqnsynjbofuj.supabase.co";
-  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdWIiLCJyZWYiOiJvdGp5YmRpeW9xbnN5bmpib2Z1aiIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzkyNDg5NTk4LCJleHAiOjIxMDgwNjU1OTh9.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc";
+  const KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODk1OTgsImV4cCI6MjEwODA2NTU5OH0.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc";
   const $ = id => document.getElementById(id);
   const key = () => sessionStorage.getItem("crestAdminKey") || "";
   let rows = [], month = new Date().toISOString().slice(0,7);
