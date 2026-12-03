@@ -136,7 +136,7 @@
     const header=["Teacher","Email","Approved files","MB","Base earnings MWK","Performance score","Multiplier","Final salary MWK","Payment status"];
     const lines=[header,...rows.map(r=>[r.full_name,r.email,r.resource_count,r.uploaded_mb,r.base_earnings,r.performance_score??"",r.multiplier,r.final_salary,r.payment_status])];
     const csv=lines.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
-    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="crest-teacher-payroll-"+month+".csv";a.click();URL.revokeObjectURL(a.href);
+    const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(csv);a.download="crest-teacher-payroll-"+month+".csv";a.click();
   }
   async function boot(){
     if(!key()||document.body.classList.contains("locked"))return;
