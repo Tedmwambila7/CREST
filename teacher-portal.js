@@ -158,7 +158,8 @@
       const fd=new FormData(form);let file=fd.get("file"),url=String(fd.get("file_url")||"").trim(),name="",type="",size=null;
       if(recordedBlob && (!file || !file.size)){file=new File([recordedBlob],"recorded-lesson-"+Date.now()+".webm",{type:recordedBlob.type || "audio/webm"});}
       let stored=null;if(file && file.size){stored=await upload(file);name=stored.name;type=stored.type;size=stored.size;}
-      url=safeUrl(url);\n      if(!stored && !url)throw new Error("Choose a lesson file, record audio, or enter a secure HTTPS link.");
+      url=safeUrl(url);
+      if(!stored && !url)throw new Error("Choose a lesson file, record audio, or enter a secure HTTPS link.");
       const selectedType=String(fd.get("material_type")||"lesson");
       const itemType=(recordedBlob && (!file || !file.size)) || (file && file.size && String(file.type||"").startsWith("audio/")) ? "voice_lesson" : (file && file.size && String(file.type||"").startsWith("video/")) ? "video_lesson" : selectedType;
       if((itemType==="voice_lesson" || itemType==="video_lesson") && !String(fd.get("topic")||"").trim())throw new Error("Enter the topic for this audio or video lesson.");
