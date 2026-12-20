@@ -64,7 +64,7 @@
     } finally { examSelect.disabled = false; }
   }
 
-  function describeAnswer(q) {
+  function needsManualMark(q) {\n    const type = String(q.question_type || "").toLowerCase();\n    if (type !== "multiple_choice" && type !== "true_false") return true;\n    return !arr(q.options).some(option => option.is_correct === true || String(option.is_correct).toLowerCase() === "true");\n  }\n\n  function describeAnswer(q) {
     const answer = String(q.answer_text ?? "").trim();
     const options = arr(q.options);
     if (answer) {
@@ -217,7 +217,7 @@
           <input class="awarded-marks" type="number" min="0" max="${max}" step="0.01" value="${q.awarded_marks == null ? "" : Number(q.awarded_marks)}" placeholder="Enter mark">
           <label>Feedback for student</label>
           <textarea class="teacher-feedback" rows="3" placeholder="Write feedback here...">${esc(q.teacher_feedback || "")}</textarea>
-          <div class="mark-save-row"><button type="button" class="save-mark">Save this question</button><span class="mark-save-status">${q.marked_at ? "Previously marked" : "Not marked yet"}</span></div>
+          <div class="mark-save-row"><button type="button" class="save-mark">Save this question</button><span class="mark-save-status">${!manualRequired ? "Scored using the answer key" : q.marked_at ? "Previously marked" : "Not marked yet"}</span></div>
         </article>`;
       }).join("")}`;
 
