@@ -49,3 +49,34 @@ body .modal-box h3,body .record-modal-header h4{color:#102347!important}
 @media(max-width:1100px){body{padding-left:24px!important;padding-right:24px!important}body>header{left:0;padding-left:70px!important}#crestAdminSidebar{width:58px;padding:15px 7px}#crestAdminSidebar .brand strong,#crestAdminSidebar .brand small,#crestAdminSidebar .nav-label,#crestAdminSidebar a span,#crestAdminSidebar button span,#crestAdminSidebar .sidebar-foot{display:none}#crestAdminSidebar .brand{padding:0 3px 15px}#crestAdminSidebar .crest-mark{width:42px;height:42px;font-size:20px}#crestAdminSidebar a,#crestAdminSidebar button{justify-content:center;padding:12px 5px}#crestAdminSidebar a i,#crestAdminSidebar button i{font-size:16px}#crestAdminOverview{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){body{padding:82px 12px 25px!important}body>header{left:0;padding:10px 12px 10px 66px!important;min-height:64px}body>header h1{font-size:16px!important}body>header p{display:none}body>header>div:last-child .add-part-btn,body>header>div:last-child .back-btn{display:none}#crestAdminSidebar{width:54px}#crestAdminHero{padding:22px 18px}#crestAdminHero h2{font-size:20px}#crestAdminOverview{grid-template-columns:1fr 1fr;gap:8px}.crest-admin-stat{padding:12px;min-height:78px}.crest-admin-stat .ico{width:38px;height:38px;font-size:16px}#crestAdminQuick{padding:13px}#crestAdminQuick .actions{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-grid{grid-template-columns:1fr!important;gap:14px!important}.panel-card{padding:18px!important}}
 body.locked #crestAdminSidebar,body.locked #crestAdminHero,body.locked #crestAdminOverview,body.locked #crestAdminQuick{display:none!important}
+
+
+/* Student and teacher account manager */
+#crestAccountManagement{max-width:1600px;margin:0 auto 28px;background:#fff;border:1px solid #dce7f8;border-radius:16px;padding:20px;box-shadow:0 6px 20px rgba(24,60,115,.05)}
+#crestAccountManagement .cam-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+#crestAccountManagement h3{font-size:17px;color:#102347;margin:0 0 4px}
+#crestAccountManagement p{font-size:12px;color:#64748b;margin:0}
+#crestAccountManagement button{border:0;border-radius:9px;background:#0754c8;color:#fff;padding:10px 14px;font:700 12px Poppins,sans-serif;cursor:pointer}
+#crestAccountManagement button:disabled{opacity:.55;cursor:wait}
+#crestAccountManagement button.secondary{background:#eaf1fb;color:#174078;border:1px solid #d5e2f4}
+#crestAccountManagement .cam-tabs{display:flex;gap:9px;border-bottom:1px solid #e2eaf5;padding-bottom:12px;margin-bottom:15px}
+#crestAccountManagement .cam-tabs button{background:#edf3fc;color:#315078}
+#crestAccountManagement .cam-tabs button.active{background:#0754c8;color:#fff}
+#crestAccountManagement .cam-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;color:#102347}
+#crestAccountManagement .cam-toolbar input{max-width:300px;width:100%;padding:10px 12px;border:1px solid #dbe5f2;border-radius:9px;background:#f7f9fd;color:#102347;font:12px Poppins,sans-serif}
+#crestAccountManagement .cam-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:12px}
+#crestAccountManagement .cam-account{border:1px solid #dce7f8;border-radius:13px;padding:14px;min-width:0;background:#fbfdff}
+#crestAccountManagement .cam-account-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;color:#102347;font-size:13px}
+#crestAccountManagement .cam-account-title span{font-size:11px;color:#64748b}
+#crestAccountManagement .cam-account-title .cam-active{color:#059669;font-weight:800}
+#crestAccountManagement .cam-account-title .cam-inactive{color:#dc2626;font-weight:800}
+#crestAccountManagement .cam-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#crestAccountManagement .cam-fields label{font-size:10px;color:#31588e;font-weight:700;display:grid;gap:5px}
+#crestAccountManagement .cam-fields input{width:100%;min-width:0;padding:9px 10px;border:1px solid #dbe5f2;border-radius:8px;background:#fff;color:#102347;font:12px Poppins,sans-serif}
+#crestAccountManagement .cam-fields input:disabled{background:#eef2f7;color:#8794a8}
+#crestAccountManagement .cam-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#crestAccountManagement .cam-notice{font-size:11px;margin-top:9px;min-height:14px}
+#crestAccountManagement .cam-notice.good{color:#059669}
+#crestAccountManagement .cam-notice.bad{color:#dc2626}
+#crestAccountManagement [hidden]{display:none!important}
+@media(max-width:600px){#crestAccountManagement{padding:14px}#crestAccountManagement .cam-fields{grid-template-columns:1fr}#crestAccountManagement .cam-tabs button{flex:1;padding:10px 7px}}
