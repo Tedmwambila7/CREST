@@ -5,19 +5,55 @@
  function targetFor(key){
   const map={
    exams:'crestExamSubmissions', timetable:'crestTimetableAdmin', work:'workSection',
-   teachers:'crestTeacherApprovalCentre', students:'partModal', chat:'adminChatMessagesLog',
+   teachers:'crestTeacherAccounts', students:'crestStudentAccounts', teacherApprovals:'crestTeacherApprovalCentre', chat:'adminChatMessagesLog',
    voice:'crestVoiceLessonAdmin', video:'crestVideoLessonAdmin'
   };
   if(key==='resources'){const n=$('bookTitle');return n?n.closest('.admin-grid'):null;}
-  if(key==='students')return $('partModal');
+  if(key==='students')return $('crestStudentAccounts');
+  if(key==='teachers')return $('crestTeacherAccounts');
+  if(key==='teacherApprovals')return $('crestTeacherApprovalCentre');
   if(key==='chat'){const n=$('adminChatMessagesLog');return n?n.closest('.catalog-section')||n:null;}
   return $(map[key]||key);
  }
  function go(key){
-  const node=targetFor(key); if(!node){if(key==='students'&&window.openAddParticipant)window.openAddParticipant();return;}
-  if(key==='students'&&window.openAddParticipant){window.openAddParticipant();return;}
+  const node=targetFor(key); if(!node)return;
   node.scrollIntoView({behavior:'smooth',block:'start'});
   document.querySelectorAll('#crestAdminSidebar a').forEach(a=>a.classList.toggle('active',a.dataset.go===key));
+ }
+
+ function initAccountManagement(){
+  const host=$('crestAdminQuick');if(!host||$('crestAccountManagement'))return;
+  const wrap=document.createElement('section');wrap.id='crestAccountManagement';
+  wrap.innerHTML='<div class="cam-head"><div><h3>Account Management</h3><p>View and update student and teacher account details.</p></div><button type="button" id="camRefresh">Refresh lists</button></div>'+
+   '<div class="cam-tabs"><button type="button" class="active" data-cam-tab="students"><i class="fa-solid fa-user-graduate"></i> Student List</button><button type="button" data-cam-tab="teachers"><i class="fa-solid fa-chalkboard-user"></i> Teachers</button></div>'+
+   '<div id="camStudents" class="cam-panel"><div class="cam-toolbar"><strong>Registered students</strong><input id="camStudentSearch" type="search" placeholder="Search name or phone number"></div><div id="camStudentRows" class="cam-rows">Loading students…</div></div>'+
+   '<div id="camTeachers" class="cam-panel" hidden><div class="cam-toolbar"><strong>Teacher accounts</strong><input id="camTeacherSearch" type="search" placeholder="Search name or email"></div><div id="camTeacherRows" class="cam-rows">Loading teachers…</div></div>';
+  host.insertAdjacentElement('afterend',wrap);
+  const URL='https://otjybdiyoqnsynjbofuj.supabase.co';
+  const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODk1OTgsImV4cCI6MjEwODA2NTU5OH0.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc';
+  const adminKey=()=>sessionStorage.getItem('crestAdminKey')||'';
+  const rpc=async(name,args)=>{const res=await fetch(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});const raw=await res.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch(e){}if(!res.ok)throw new Error(data&&(data.message||data.details)||'Request failed ('+res.status+').');return data;};
+  let students=[],teachers=[];
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const notice=(node,msg,bad)=>{node.textContent=msg;node.className='cam-notice '+(bad?'bad':'good');};
+  const load=async()=>{
+   $('camStudentRows').textContent='Loading students…';$('camTeacherRows').textContent='Loading teachers…';
+   try{const result=await Promise.all([rpc('admin_students',{p_key:adminKey()}),rpc('admin_teachers',{p_key:adminKey()})]);students=Array.isArray(result[0])?result[0]:[];teachers=Array.isArray(result[1])?result[1]:[];drawStudents();drawTeachers();}
+   catch(e){$('camStudentRows').textContent='Could not load accounts: '+e.message;$('camTeacherRows').textContent='Could not load accounts: '+e.message;}
+  };
+  const drawStudents=()=>{
+   const q=($('camStudentSearch').value||'').toLowerCase();const rows=students.filter(x=>(x.name+' '+x.phone+' '+(x.email||'')).toLowerCase().includes(q));const root=$('camStudentRows');root.textContent='';
+   if(!rows.length){root.textContent='No student accounts found.';return;}
+   rows.forEach(x=>{const card=document.createElement('article');card.className='cam-account';card.innerHTML='<div class="cam-account-title"><strong>'+esc(x.name)+'</strong><span>'+esc(x.phone)+'</span></div><div class="cam-fields"><label>Full name<input data-field="name" value="'+esc(x.name)+'"></label><label>Phone / login ID<input value="'+esc(x.phone)+'" disabled title="Phone is the student login ID and cannot be changed here."></label><label>Email address<input data-field="email" type="email" value="'+esc(x.email||'')+'" placeholder="Optional contact email"></label></div><div class="cam-actions"><button type="button" data-save>Save details</button><button type="button" class="secondary" data-reset>Reset password</button></div><div class="cam-notice" aria-live="polite"></div>';card.querySelector('[data-save]').addEventListener('click',async ev=>{const btn=ev.currentTarget;btn.disabled=true;try{await rpc('admin_update_student',{p_key:adminKey(),p_phone:x.phone,p_name:card.querySelector('[data-field=name]').value.trim(),p_email:card.querySelector('[data-field=email]').value.trim()});notice(card.querySelector('.cam-notice'),'Student details updated.',false);await load();}catch(e){notice(card.querySelector('.cam-notice'),e.message,true);}finally{btn.disabled=false;}});card.querySelector('[data-reset]').addEventListener('click',async ev=>{const password=prompt('Enter a new student password (at least 6 characters):');if(!password)return;if(password.length<6){alert('Password must be at least 6 characters.');return;}const btn=ev.currentTarget;btn.disabled=true;try{await rpc('admin_reset_password',{p_key:adminKey(),p_phone:x.phone,p_password:password});notice(card.querySelector('.cam-notice'),'Password reset. The student must sign in again.',false);}catch(e){notice(card.querySelector('.cam-notice'),e.message,true);}finally{btn.disabled=false;}});root.appendChild(card);});
+  };
+  const drawTeachers=()=>{
+   const q=($('camTeacherSearch').value||'').toLowerCase();const rows=teachers.filter(x=>(x.full_name+' '+x.email).toLowerCase().includes(q));const root=$('camTeacherRows');root.textContent='';
+   if(!rows.length){root.textContent='No teacher accounts found.';return;}
+   rows.forEach(x=>{const card=document.createElement('article');card.className='cam-account';card.innerHTML='<div class="cam-account-title"><strong>'+esc(x.full_name)+'</strong><span class="'+(x.is_active?'cam-active':'cam-inactive')+'">'+(x.is_active?'ACTIVE':'INACTIVE')+'</span></div><div class="cam-fields"><label>Full name<input data-field="name" value="'+esc(x.full_name)+'"></label><label>Email address<input data-field="email" type="email" value="'+esc(x.email)+'"></label><label>Subject<input data-field="subject" value="'+esc(x.subject||'')+'"></label></div><div class="cam-actions"><button type="button" data-save>Save details</button><button type="button" class="secondary" data-reset>Reset password</button></div><div class="cam-notice" aria-live="polite"></div>';card.querySelector('[data-save]').addEventListener('click',async ev=>{const btn=ev.currentTarget;btn.disabled=true;try{await rpc('admin_update_teacher',{p_key:adminKey(),p_teacher_id:x.id,p_full_name:card.querySelector('[data-field=name]').value.trim(),p_email:card.querySelector('[data-field=email]').value.trim(),p_subject:card.querySelector('[data-field=subject]').value.trim()});notice(card.querySelector('.cam-notice'),'Teacher details updated.',false);await load();}catch(e){notice(card.querySelector('.cam-notice'),e.message,true);}finally{btn.disabled=false;}});card.querySelector('[data-reset]').addEventListener('click',async ev=>{const password=prompt('Enter a new teacher password (at least 8 characters):');if(!password)return;if(password.length<8){alert('Password must be at least 8 characters.');return;}const btn=ev.currentTarget;btn.disabled=true;try{await rpc('admin_reset_teacher_password',{p_key:adminKey(),p_teacher_id:x.id,p_password:password});notice(card.querySelector('.cam-notice'),'Password reset. The teacher must sign in again.',false);}catch(e){notice(card.querySelector('.cam-notice'),e.message,true);}finally{btn.disabled=false;}});root.appendChild(card);});
+  };
+  wrap.querySelectorAll('[data-cam-tab]').forEach(btn=>btn.addEventListener('click',()=>{wrap.querySelectorAll('[data-cam-tab]').forEach(b=>b.classList.toggle('active',b===btn));$('camStudents').hidden=btn.dataset.camTab!=='students';$('camTeachers').hidden=btn.dataset.camTab!=='teachers';}));
+  $('camRefresh').addEventListener('click',load);$('camStudentSearch').addEventListener('input',drawStudents);$('camTeacherSearch').addEventListener('input',drawTeachers);
+  load();
  }
  function init(){
   if($('crestAdminSidebar'))return;
@@ -25,11 +61,12 @@
   side.innerHTML='<div class="brand"><div class="crest-mark"><i class="fa-solid fa-book-open"></i></div><strong>CREST Academy</strong><small>Administrator Portal</small></div>'+
    '<div class="nav-label">School management</div>'+
    '<a href="#top" data-go="top" class="active"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>'+
-   '<a href="#students" data-go="students"><i class="fa-solid fa-user-graduate"></i><span>Students</span></a>'+
-   '<a href="#teachers" data-go="teachers"><i class="fa-solid fa-chalkboard-user"></i><span>Teachers</span></a>'+
+   '<a href="#students" data-go="students"><i class="fa-solid fa-user-graduate"></i><span>Student Accounts</span></a>'+
+   '<a href="#teachers" data-go="teachers"><i class="fa-solid fa-chalkboard-user"></i><span>Teacher Accounts</span></a>'+
    '<a href="#timetable" data-go="timetable"><i class="fa-solid fa-calendar-days"></i><span>Timetable</span></a>'+
    '<a href="#resources" data-go="resources"><i class="fa-solid fa-folder-open"></i><span>Learning Resources</span></a>'+
    '<div class="nav-label">Academic control</div>'+
+   '<a href="#teacherApprovals" data-go="teacherApprovals"><i class="fa-solid fa-user-check"></i><span>Approval Centre</span></a>'+
    '<a href="#work" data-go="work"><i class="fa-solid fa-clipboard-list"></i><span>Assignments & Results</span></a>'+
    '<a href="#exams" data-go="exams"><i class="fa-solid fa-file-circle-check"></i><span>Examinations</span></a>'+
    '<a href="#voice" data-go="voice"><i class="fa-solid fa-microphone-lines"></i><span>Voice Lessons</span></a>'+
@@ -57,6 +94,7 @@
    '<a href="#exams" data-go="exams"><i class="fa-solid fa-file-circle-check"></i>Examination Centre</a></div>';
   overview.insertAdjacentElement('afterend',quick);
   document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();go(a.dataset.go)}));
+  initAccountManagement();
   $('crestAdminLogout').addEventListener('click',()=>{if(window.adminSignOut)window.adminSignOut();else{sessionStorage.removeItem('crestAdminOK');sessionStorage.removeItem('crestAdminKey');location.reload();}});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
