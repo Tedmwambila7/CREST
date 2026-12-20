@@ -210,6 +210,7 @@
       </div>
       ${questions.map((q, index) => {
         const max = Number(q.max_marks || 0);
+        const manualRequired = needsManualMark(q);
         const pdfQuestion = /^PDF ANSWER SHEET QUESTION \d+$/i.test(String(q.question_text || ""));
         const options = arr(q.options);
         const optionHtml = options.length ? `<ul class="question-options">${options.map(o => `<li><strong>${esc(o.label || "")}</strong> — ${esc(o.text || "")}</li>`).join("")}</ul>` : "";
@@ -219,8 +220,8 @@
           ${optionHtml}
           <div class="student-answer"><strong>Student's answer</strong><p>${esc(describeAnswer(q)).replace(/\n/g, "<br>")}</p></div>
           <div class="submitted-media" data-media-question="${esc(q.question_id)}" data-media-attempt="${esc(attempt.attempt_id)}"><strong>Student attachment(s)</strong><p class="muted">Checking for photos or voice recordings...</p></div>
-          <label>Marks awarded (0–${max})</label>
-          <input class="awarded-marks" type="number" min="0" max="${max}" step="0.01" value="${q.awarded_marks == null ? "" : Number(q.awarded_marks)}" placeholder="Enter mark">
+          <label>${manualRequired ? `Marks awarded (0–${max})` : "Automatic marking"}</label>
+          <input class="awarded-marks" type="number" min="0" max="${max}" step="0.01" value="${q.awarded_marks == null ? "" : Number(q.awarded_marks)}" placeholder="${manualRequired ? "Enter mark" : "Marked automatically"}" ${manualRequired ? "" : "disabled"}>
           <label>Feedback for student</label>
           <textarea class="teacher-feedback" rows="3" placeholder="Write feedback here...">${esc(q.teacher_feedback || "")}</textarea>
           <div class="mark-save-row"><button type="button" class="save-mark">Save this question</button><span class="mark-save-status">${!manualRequired ? "Scored using the answer key" : q.marked_at ? "Previously marked" : "Not marked yet"}</span></div>
@@ -231,16 +232,24 @@
     updateTotals(attempt);
 
     answerPanel.querySelectorAll(".awarded-marks").forEach(input => input.addEventListener("input", () => updateTotals(attempt)));
-    answerPanel.querySelectorAll(".save-mark").forEach(button => button.addEventListener("click", async () => {
-      if (saving) return;
+    answerPanel.querySelectorAll(".save-mark").forEach(button => {
       const card = button.closest(".answer-card");
-      saving = true; button.disabled = true;
-      try {
-        await saveCard(card, attempt);
-        say("Marks and feedback saved.", "success");
-      } catch (error) { say(error.message || String(error), "error"); }
-      finally { saving = false; button.disabled = false; }
-    }));
+      const question = arr(attempt.questions).find(item => item.question_id === card.dataset.question);
+      if (question && !needsManualMark(question)) {
+        button.disabled = true;
+        button.textContent = "Auto-marked";
+        return;
+      }
+      button.addEventListener("click", async () => {
+        if (saving) return;
+        saving = true; button.disabled = true;
+        try {
+          await saveCard(card, attempt);
+          say("Marks and feedback saved.", "success");
+        } catch (error) { say(error.message || String(error), "error"); }
+        finally { saving = false; button.disabled = false; }
+      });
+    });
 
     answerPanel.querySelector(".save-all-marks").addEventListener("click", async event => {
       if (saving) return;
@@ -250,6 +259,7 @@
       try {
         for (const card of cards) {
           const q = arr(attempt.questions).find(item => item.question_id === card.dataset.question);
+          if (q && !needsManualMark(q)) continue;
           if (card.querySelector(".awarded-marks").value.trim() === "" && q?.marked_at) continue;
           await saveCard(card, attempt);
         }
