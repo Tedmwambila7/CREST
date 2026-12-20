@@ -64,7 +64,13 @@
     } finally { examSelect.disabled = false; }
   }
 
-  function needsManualMark(q) {\n    const type = String(q.question_type || "").toLowerCase();\n    if (type !== "multiple_choice" && type !== "true_false") return true;\n    return !arr(q.options).some(option => option.is_correct === true || String(option.is_correct).toLowerCase() === "true");\n  }\n\n  function describeAnswer(q) {
+  function needsManualMark(q) {
+    const type = String(q.question_type || "").toLowerCase();
+    if (type !== "multiple_choice" && type !== "true_false") return true;
+    return !arr(q.options).some(option => option.is_correct === true || String(option.is_correct).toLowerCase() === "true");
+  }
+
+  function describeAnswer(q) {
     const answer = String(q.answer_text ?? "").trim();
     const options = arr(q.options);
     if (answer) {
