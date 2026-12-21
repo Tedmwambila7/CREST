@@ -194,6 +194,7 @@ set search_path = public, extensions
 as $$
 declare
   v_teacher uuid;
+  v_teacher_name text;
   v_forms text[];
   v_subjects text[];
   v_students integer:=0;
@@ -206,7 +207,7 @@ declare
   v_inbox integer:=0;
   v_timetable integer:=0;
 begin
-  select t.id into v_teacher
+  select t.id,t.full_name into v_teacher,v_teacher_name
   from public.crest_teacher_sessions s
   join public.crest_teacher_accounts t on t.id=s.teacher_id
   where s.token=p_token and t.is_active=true;
@@ -254,7 +255,7 @@ begin
 
   select count(*) into v_timetable
   from public.crest_timetable
-  where form=any(v_forms);
+  where lower(teacher)=lower(v_teacher_name);
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'month',to_char(m.month_start,'Mon'),
