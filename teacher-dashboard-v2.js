@@ -94,7 +94,8 @@
       $("ta2Pending").textContent=Number(data.pending_requests||0).toLocaleString();
       renderBars("ta2EarningsChart",data.monthly,"earnings",money);
       renderActivity(data.monthly);
-      renderPerformance(data.performance);\n      renderBars("ta2EnrolmentsChart",data.enrolments,"students",value=>Number(value).toLocaleString());
+      renderPerformance(data.performance);
+      renderBars("ta2EnrolmentsChart",data.enrolments,"students",value=>Number(value).toLocaleString());
       $("ta2WorkSummary").innerHTML=[
         ["Forwarded student work",data.forwarded_work],
         ["Published timetable periods",data.timetable_periods],
