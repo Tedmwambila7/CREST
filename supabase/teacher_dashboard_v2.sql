@@ -305,8 +305,8 @@ begin
     where a.submitter_teacher_id=v_teacher
       and a.item_type='assignment_mark'
       and a.status in ('approved','published')
-      and coalesce(a.payload->>'score','') ~ '^[0-9]+(\\.[0-9]+)?$'
-      and coalesce(a.payload->>'out_of','') ~ '^[0-9]+(\\.[0-9]+)?$'
+      and coalesce(a.payload->>'score','') ~ '^[0-9]+([.][0-9]+)?$'
+      and coalesce(a.payload->>'out_of','') ~ '^[0-9]+([.][0-9]+)?$'
       and a.created_at>=m.month_start
       and a.created_at<m.month_start+interval '1 month'
   ) x on true;
