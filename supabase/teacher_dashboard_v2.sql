@@ -238,7 +238,9 @@ begin
   select count(*) into v_students from public.crest_students
   where class_name=any(v_forms);
 
-  v_approved:=cardinality(v_forms)*cardinality(v_subjects);
+  select count(*) into v_approved from public.crest_teacher_class_requests
+  where teacher_id=v_teacher and status='approved';
+  v_approved:=v_approved+(cardinality(coalesce(v_legacy_forms,'{}'::text[]))*cardinality(coalesce(v_legacy_subjects,'{}'::text[])));
   select count(*) into v_pending
   from public.crest_teacher_class_requests where teacher_id=v_teacher and status='pending_admin';
 
