@@ -88,7 +88,9 @@
     const options=values=>values.map(v=>"<option value=\\""+esc(v)+"\\">"+esc(v)+"</option>").join("");
     function connectPair(subjectId,formId){
       const subjectEl=$(subjectId),formEl=$(formId);if(!subjectEl||!formEl)return;
+      const previousSubject=subjectEl.value;
       subjectEl.innerHTML=options(subjects);
+      if(subjects.includes(previousSubject))subjectEl.value=previousSubject;
       const updateForms=()=>{
         const allowed=[...new Set(pairs.filter(x=>String(x.subject||"")===subjectEl.value)
           .map(x=>String(x.form||"")).filter(Boolean))].sort();
@@ -96,7 +98,7 @@
         formEl.innerHTML=options(allowed);
         if(allowed.includes(previous))formEl.value=previous;
       };
-      subjectEl.addEventListener("change",updateForms);
+      subjectEl.onchange=updateForms;
       updateForms();
     }
     connectPair("lessonSubject","lessonFormClass");
@@ -148,6 +150,11 @@
       root.appendChild(card);
     });
   }
+  async function refreshTeacherAssignments() {
+    const latest=await rpc("teacher_me",{p_token:token});
+    if(latest && latest.id){teacher=latest;fillAssignedOptions();}
+  }
+
   async function init() {
     try {
       teacher=await rpc("teacher_me",{p_token:token});
@@ -156,7 +163,12 @@
       $("teacherIdentity").textContent=(teacher.email || "")+" · "+((teacher.subjects||[]).join(", ")||teacher.subject||"No subjects")+" · "+((teacher.forms||[]).join(", ")||"No forms");
       fillAssignedOptions();
       await refreshDashboard();
-      setInterval(()=>{if(document.visibilityState==="visible")refreshDashboard().catch(console.warn);},30000);
+      setInterval(()=>{
+        if(document.visibilityState==="visible"){
+          refreshDashboard().catch(console.warn);
+          refreshTeacherAssignments().catch(console.warn);
+        }
+      },30000);
     } catch(error) {
       localStorage.removeItem(SESSION_KEY);
       alert(error.message || "Please sign in again.");
