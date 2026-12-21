@@ -215,6 +215,7 @@ declare
   v_total_earnings numeric:=0;
   v_monthly jsonb;
   v_performance jsonb;
+  v_enrolments jsonb;
   v_inbox integer:=0;
   v_timetable integer:=0;
 begin
@@ -319,13 +320,30 @@ begin
       and a.created_at<m.month_start+interval '1 month'
   ) x on true;
 
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'month',to_char(m.month_start,'Mon'),
+    'students',coalesce(x.students,0)
+  ) order by m.month_start),'[]'::jsonb)
+  into v_enrolments
+  from (
+    select generate_series(date_trunc('month',now())-interval '5 months',
+      date_trunc('month',now()),interval '1 month') as month_start
+  ) m
+  left join lateral (
+    select count(*) as students
+    from public.crest_students s
+    where s.class_name=any(v_forms)
+      and s.created_at>=m.month_start
+      and s.created_at<m.month_start+interval '1 month'
+  ) x on true;
+
   return jsonb_build_object(
     'students',v_students,'classes',cardinality(v_forms),'subjects',cardinality(v_subjects),
     'approved_combinations',v_approved,'pending_requests',v_pending,
     'total_earnings_estimate',round(v_total_earnings,2),
     'month_earnings_estimate',round(v_month_earnings,2),
     'forwarded_work',v_inbox,'timetable_periods',v_timetable,
-    'monthly',v_monthly,'performance',v_performance
+    'monthly',v_monthly,'performance',v_performance,'enrolments',v_enrolments
   );
 end
 $$;
