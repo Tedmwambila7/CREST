@@ -85,7 +85,7 @@
       ? teacher.class_subjects
       : legacyForms.flatMap(form=>legacySubjects.map(subject=>({form,subject})));
     const subjects=[...new Set(pairs.map(x=>String(x.subject||"").trim()).filter(Boolean))].sort();
-    const options=values=>values.map(v=>"<option value=\\""+esc(v)+"\\">"+esc(v)+"</option>").join("");
+    const options=values=>values.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");
     function connectPair(subjectId,formId){
       const subjectEl=$(subjectId),formEl=$(formId);if(!subjectEl||!formEl)return;
       const previousSubject=subjectEl.value;
