@@ -79,11 +79,29 @@
     return links;
   }
   function fillAssignedOptions() {
-    const subjects=Array.isArray(teacher?.subjects)?teacher.subjects:[];
-    const forms=Array.isArray(teacher?.forms)?teacher.forms:[];
-    [["lessonSubject",subjects],["assignmentSubject",subjects]].forEach(([id,values])=>{const el=$(id);if(!el)return;el.innerHTML=values.map(v=>"<option value=\""+esc(v)+"\">"+esc(v)+"</option>").join("");});
-    [["lessonFormClass",forms],["assignmentFormClass",forms]].forEach(([id,values])=>{const el=$(id);if(!el)return;el.innerHTML=values.map(v=>"<option value=\""+esc(v)+"\">"+esc(v)+"</option>").join("");});
-    if(!subjects.length||!forms.length)setMessage("lessonMessage","Your account has no subject or form assignments yet. Contact the Super Admin.",true);
+    const legacySubjects=Array.isArray(teacher?.subjects)?teacher.subjects:[];
+    const legacyForms=Array.isArray(teacher?.forms)?teacher.forms:[];
+    const pairs=Array.isArray(teacher?.class_subjects)&&teacher.class_subjects.length
+      ? teacher.class_subjects
+      : legacyForms.flatMap(form=>legacySubjects.map(subject=>({form,subject})));
+    const subjects=[...new Set(pairs.map(x=>String(x.subject||"").trim()).filter(Boolean))].sort();
+    const options=values=>values.map(v=>"<option value=\\""+esc(v)+"\\">"+esc(v)+"</option>").join("");
+    function connectPair(subjectId,formId){
+      const subjectEl=$(subjectId),formEl=$(formId);if(!subjectEl||!formEl)return;
+      subjectEl.innerHTML=options(subjects);
+      const updateForms=()=>{
+        const allowed=[...new Set(pairs.filter(x=>String(x.subject||"")===subjectEl.value)
+          .map(x=>String(x.form||"")).filter(Boolean))].sort();
+        const previous=formEl.value;
+        formEl.innerHTML=options(allowed);
+        if(allowed.includes(previous))formEl.value=previous;
+      };
+      subjectEl.addEventListener("change",updateForms);
+      updateForms();
+    }
+    connectPair("lessonSubject","lessonFormClass");
+    connectPair("assignmentSubject","assignmentFormClass");
+    if(!pairs.length)setMessage("lessonMessage","Your account has no approved class-subject combinations yet. Request them from the dashboard or contact the Super Admin.",true);
   }
   function renderTimetable(items){
     const root=$("teacherTimetable");if(!root)return;root.innerHTML="";
