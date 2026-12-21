@@ -1,0 +1,39 @@
+/* CREST Academy teacher dashboard v2 */
+#teacherAnalytics{display:grid;gap:18px;margin:0 0 22px}
+#teacherAnalytics .ta2-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#teacherAnalytics .ta2-head h2,#teacherAnalytics h3{margin:0;color:#f8fbff}
+#teacherAnalytics .ta2-muted{color:#9eb3cb;font-size:12px;line-height:1.6}
+#teacherAnalytics .ta2-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#teacherAnalytics .ta2-kpi{min-width:0;padding:17px;border-radius:16px;border:1px solid #294664;background:linear-gradient(145deg,#102641,#0b1b31)}
+#teacherAnalytics .ta2-kpi .ta2-label{font-size:10px;color:#9eb3cb;text-transform:uppercase;letter-spacing:.08em;font-weight:800}
+#teacherAnalytics .ta2-kpi strong{display:block;margin-top:8px;font-size:23px;color:#f8fbff;overflow-wrap:anywhere}
+#teacherAnalytics .ta2-kpi small{display:block;margin-top:5px;color:#7dd3fc;font-size:10px}
+#teacherAnalytics .ta2-panels{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
+#teacherAnalytics .ta2-panel{min-width:0;padding:19px;border-radius:17px;border:1px solid #294664;background:#0b1b31}
+#teacherAnalytics .ta2-panel h3{font-size:14px;margin-bottom:5px}
+#teacherAnalytics .ta2-bars{display:grid;gap:12px;margin-top:17px}
+#teacherAnalytics .ta2-bar-row{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:9px;font-size:10px;color:#c7d6e8}
+#teacherAnalytics .ta2-track{height:9px;border-radius:20px;background:#1a304a;overflow:hidden}
+#teacherAnalytics .ta2-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,#0284c7,#38bdf8);min-width:0}
+#teacherAnalytics .ta2-value{font-variant-numeric:tabular-nums;color:#dbeafe;font-weight:700}
+#teacherAnalytics .ta2-empty{padding:16px;border:1px dashed #36516f;border-radius:12px;text-align:center;color:#9eb3cb;font-size:11px}
+#teacherAnalytics .ta2-note{padding:11px 13px;border-radius:11px;background:#102b43;border:1px solid #285274;color:#b9dcf4;font-size:11px;line-height:1.55}
+#teacherAnalytics .ta2-request-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#teacherAnalytics label{display:block;margin:10px 0 6px;color:#b8cce2;font-size:11px;font-weight:700}
+#teacherAnalytics select,#teacherAnalytics textarea{width:100%;padding:10px 11px;border:1px solid #294664;border-radius:10px;background:#071326;color:#fff;font:inherit;font-size:12px}
+#teacherAnalytics select[multiple]{min-height:118px}
+#teacherAnalytics .ta2-btn{border:0;border-radius:10px;background:linear-gradient(135deg,#0284c7,#38bdf8);color:#041322;padding:10px 14px;font-size:11px;font-weight:800;cursor:pointer}
+#teacherAnalytics .ta2-btn:disabled{opacity:.55;cursor:wait}
+#teacherAnalytics .ta2-request-list{display:grid;gap:8px;margin-top:14px}
+#teacherAnalytics .ta2-request{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:11px 12px;border:1px solid #294664;background:#08172a;border-radius:11px}
+#teacherAnalytics .ta2-request strong{font-size:11px;color:#eaf2ff}
+#teacherAnalytics .ta2-status{font-size:9px;font-weight:800;text-transform:uppercase;padding:4px 8px;border-radius:20px;background:#26364b;color:#cbd5e1}
+#teacherAnalytics .ta2-status.approved{background:#123b35;color:#6ee7b7}
+#teacherAnalytics .ta2-status.pending_admin{background:#453518;color:#fcd34d}
+#teacherAnalytics .ta2-status.rejected{background:#4b2028;color:#fda4af}
+#teacherAnalytics .ta2-message{min-height:17px;margin-top:9px;font-size:11px;color:#6ee7b7}
+#teacherAnalytics .ta2-chart-legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;color:#9eb3cb;font-size:10px}
+#teacherAnalytics .ta2-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#38bdf8;margin-right:5px}
+@media(max-width:820px){#teacherAnalytics .ta2-panels{grid-template-columns:1fr}}
+@media(max-width:620px){#teacherAnalytics .ta2-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#teacherAnalytics .ta2-request-grid{grid-template-columns:1fr}#teacherAnalytics .ta2-kpi strong{font-size:19px}}
+@media(max-width:360px){#teacherAnalytics .ta2-kpis{grid-template-columns:1fr 1fr;gap:8px}#teacherAnalytics .ta2-kpi{padding:12px}#teacherAnalytics .ta2-kpi strong{font-size:16px}}
