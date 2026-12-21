@@ -159,6 +159,24 @@ begin
       review_note=nullif(trim(coalesce(p_note,'')),''),updated_at=now()
   where id=p_request_id and status='pending_admin';
   if not found then raise exception 'This request is no longer pending.'; end if;
+
+  -- Keep legacy teacher assignment arrays in sync for existing lesson/timetable tools.
+  if p_action='approve' then
+    update public.crest_teacher_accounts t
+    set subjects=(
+      select array_agg(distinct x order by x)
+      from unnest(coalesce(t.subjects,'{}'::text[]) || array[(
+        select r.subject from public.crest_teacher_class_requests r where r.id=p_request_id
+      )]) as u(x)
+    ),
+    forms=(
+      select array_agg(distinct x order by x)
+      from unnest(coalesce(t.forms,'{}'::text[]) || array[(
+        select r.class_name from public.crest_teacher_class_requests r where r.id=p_request_id
+      )]) as u(x)
+    )
+    where t.id=(select r.teacher_id from public.crest_teacher_class_requests r where r.id=p_request_id);
+  end if;
   return true;
 end
 $$;
