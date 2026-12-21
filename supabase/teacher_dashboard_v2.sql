@@ -91,11 +91,11 @@ begin
     v_subject:=trim(coalesce(v_row->>'subject',''));
     if v_form not in ('Form 1','Form 2','Form 3','Form 4') then raise exception 'Choose a valid form.'; end if;
     if char_length(v_subject)<2 or char_length(v_subject)>100 then raise exception 'Choose a valid subject.'; end if;
-    insert into public.crest_teacher_class_requests(teacher_id,class_name,subject)
+    insert into public.crest_teacher_class_requests as existing(teacher_id,class_name,subject)
     values(v_teacher,v_form,v_subject)
     on conflict(teacher_id,class_name,subject) do update
       set status='pending_admin',review_note=null,updated_at=now()
-      where public.crest_teacher_class_requests.status='rejected';
+      where existing.status='rejected';
     v_count:=v_count+1;
   end loop;
   return jsonb_build_object('submitted',v_count);
