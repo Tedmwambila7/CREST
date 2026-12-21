@@ -170,9 +170,15 @@
         }
       },30000);
     } catch(error) {
-      localStorage.removeItem(SESSION_KEY);
-      alert(error.message || "Please sign in again.");
-      location.replace("teacher-login.html");
+      const message=String(error?.message || "The dashboard could not finish loading.");
+      const expired=/teacher session expired|please sign in again|invalid teacher session|your teacher session has expired/i.test(message);
+      if(expired) {
+        localStorage.removeItem(SESSION_KEY);
+        location.replace("teacher-login.html");
+        return;
+      }
+      console.error("CREST teacher dashboard initialization failed:",error);
+      setMessage("teacherInitError","Your login was accepted, but part of the dashboard could not load: "+message+" You have not been signed out. Please refresh or try again shortly.",true);
     }
   }
 
