@@ -22,6 +22,10 @@
 #teacherAnalytics label{display:block;margin:10px 0 6px;color:#b8cce2;font-size:11px;font-weight:700}
 #teacherAnalytics select,#teacherAnalytics textarea{width:100%;padding:10px 11px;border:1px solid #294664;border-radius:10px;background:#071326;color:#fff;font:inherit;font-size:12px}
 #teacherAnalytics select[multiple]{min-height:118px}
+#teacherAnalytics .ta2-check-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#teacherAnalytics label.ta2-check{display:flex;align-items:center;gap:8px;margin:0;padding:10px;border:1px solid #294664;border-radius:10px;background:#08172a;color:#dbeafe;font-size:11px;cursor:pointer}
+#teacherAnalytics label.ta2-check input{width:16px;height:16px;accent-color:#38bdf8;flex:0 0 auto}
+#teacherAnalytics label.ta2-check:has(input:checked){border-color:#38bdf8;background:#102b43}
 #teacherAnalytics .ta2-btn{border:0;border-radius:10px;background:linear-gradient(135deg,#0284c7,#38bdf8);color:#041322;padding:10px 14px;font-size:11px;font-weight:800;cursor:pointer}
 #teacherAnalytics .ta2-btn:disabled{opacity:.55;cursor:wait}
 #teacherAnalytics .ta2-request-list{display:grid;gap:8px;margin-top:14px}
