@@ -4,6 +4,11 @@
 alter table public.crest_students
   add column if not exists class_name text not null default '';
 
+-- Preserve legacy admin-assigned subjects/forms while adding teacher-requested combinations.
+alter table public.crest_teacher_accounts
+  add column if not exists subjects text[] not null default '{}',
+  add column if not exists forms text[] not null default '{}';
+
 create index if not exists crest_students_class_name_idx
   on public.crest_students(class_name);
 
@@ -48,14 +53,18 @@ begin
     'id',v_teacher.id,'name',v_teacher.full_name,'email',v_teacher.email,
     'subject',v_teacher.subject,
     'subjects',coalesce((
-      select jsonb_agg(distinct r.subject order by r.subject)
-      from public.crest_teacher_class_requests r
-      where r.teacher_id=v_teacher.id and r.status='approved'
+      select jsonb_agg(x.value order by x.value) from (
+        select unnest(coalesce(v_teacher.subjects,'{}'::text[])) as value
+        union select r.subject from public.crest_teacher_class_requests r
+          where r.teacher_id=v_teacher.id and r.status='approved'
+      ) x
     ),'[]'::jsonb),
     'forms',coalesce((
-      select jsonb_agg(distinct r.class_name order by r.class_name)
-      from public.crest_teacher_class_requests r
-      where r.teacher_id=v_teacher.id and r.status='approved'
+      select jsonb_agg(x.value order by x.value) from (
+        select unnest(coalesce(v_teacher.forms,'{}'::text[])) as value
+        union select r.class_name from public.crest_teacher_class_requests r
+          where r.teacher_id=v_teacher.id and r.status='approved'
+      ) x
     ),'[]'::jsonb)
   );
 end
