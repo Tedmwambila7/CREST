@@ -27,7 +27,7 @@
         <article class="ta2-kpi"><div class="ta2-label">This month's earnings</div><strong id="ta2MonthEarned">—</strong><small>Current month estimate</small></article>
         <article class="ta2-kpi"><div class="ta2-label">My students</div><strong id="ta2Students">—</strong><small>Across approved classes</small></article>
         <article class="ta2-kpi"><div class="ta2-label">Approved classes</div><strong id="ta2Classes">—</strong><small>Classes you can teach</small></article>
-        <article class="ta2-kpi"><div class="ta2-label">Approved subjects</div><strong id="ta2Subjects">—</strong><small>Subjects you can teach</small></article>
+        <article class="ta2-kpi"><div class="ta2-label">Approved subjects</div><strong id="ta2SubjectCount">—</strong><small>Subjects you can teach</small></article>
         <article class="ta2-kpi"><div class="ta2-label">Pending approvals</div><strong id="ta2Pending">—</strong><small>Class and subject requests</small></article>
       </div>
       <div class="ta2-panels">
@@ -42,7 +42,7 @@
       <section class="ta2-panel">
         <div class="ta2-head"><div><h3>Request classes and subjects</h3><div class="ta2-muted">Select multiple forms and subjects. Every form-subject combination is sent separately for administrator approval.</div></div></div>
         <form id="ta2RequestForm">
-          <div class="ta2-request-grid"><div><label for="ta2Forms">Choose classes / forms</label><div id="ta2Forms" class="ta2-check-grid">${forms.map(v=>'<label class="ta2-check"><input type="checkbox" data-form value="'+esc(v)+'"><span>'+esc(v)+'</span></label>').join("")}</div></div><div><label for="ta2Subjects">Choose subjects</label><div id="ta2Subjects" class="ta2-check-grid">${subjects.map(v=>'<label class="ta2-check"><input type="checkbox" data-subject value="'+esc(v)+'"><span>'+esc(v)+'</span></label>').join("")}</div></div></div>
+          <div class="ta2-request-grid"><div><label for="ta2Forms">Choose classes / forms</label><div id="ta2Forms" class="ta2-check-grid">${forms.map(v=>'<label class="ta2-check"><input type="checkbox" data-form value="'+esc(v)+'"><span>'+esc(v)+'</span></label>').join("")}</div></div><div><label for="ta2Subjects">Choose subjects</label><div id="ta2SubjectChoices" class="ta2-check-grid">${subjects.map(v=>'<label class="ta2-check"><input type="checkbox" data-subject value="'+esc(v)+'"><span>'+esc(v)+'</span></label>').join("")}</div></div></div>
           <div class="ta2-muted" style="margin-top:8px">Select as many classes and subjects as you need. Each selected class is paired with each selected subject.</div>
           <button class="ta2-btn" id="ta2SubmitRequest" type="submit">Submit class requests</button><div id="ta2RequestMessage" class="ta2-message" aria-live="polite"></div>
         </form>
@@ -90,7 +90,7 @@
       $("ta2MonthEarned").textContent=money(data.month_earnings_estimate);
       $("ta2Students").textContent=Number(data.students||0).toLocaleString();
       $("ta2Classes").textContent=Number(data.classes||0).toLocaleString();
-      $("ta2Subjects").textContent=Number(data.subjects||0).toLocaleString();
+      $("ta2SubjectCount").textContent=Number(data.subjects||0).toLocaleString();
       $("ta2Pending").textContent=Number(data.pending_requests||0).toLocaleString();
       renderBars("ta2EarningsChart",data.monthly,"earnings",money);
       renderActivity(data.monthly);
@@ -110,7 +110,7 @@
   async function submitRequests(event){
     event.preventDefault();
     const selectedForms=Array.from($("ta2Forms").querySelectorAll("input[data-form]:checked")).map(x=>x.value);
-    const selectedSubjects=Array.from($("ta2Subjects").querySelectorAll("input[data-subject]:checked")).map(x=>x.value);
+    const selectedSubjects=Array.from($("ta2SubjectChoices").querySelectorAll("input[data-subject]:checked")).map(x=>x.value);
     if(!selectedForms.length||!selectedSubjects.length){$("ta2RequestMessage").textContent="Choose at least one class and one subject.";return;}
     const requests=selectedForms.flatMap(form=>selectedSubjects.map(subject=>({form,subject})));
     const button=$("ta2SubmitRequest");button.disabled=true;$("ta2RequestMessage").textContent="Submitting requests…";
