@@ -116,8 +116,9 @@
     const requests=selectedForms.flatMap(form=>selectedSubjects.map(subject=>({form,subject})));
     const button=$("ta2SubmitRequest");button.disabled=true;$("ta2RequestMessage").textContent="Submitting requests…";
     try{
-      await rpc("teacher_submit_class_requests",{p_token:token,p_requests:requests});
-      $("ta2RequestMessage").textContent=requests.length+" class-subject combination(s) submitted for admin review.";
+      const result=await rpc("teacher_submit_class_requests",{p_token:token,p_requests:requests});
+      const submitted=Number(result&&result.submitted||0),skipped=Number(result&&result.skipped||0);
+      $("ta2RequestMessage").textContent=submitted+" new class-subject request(s) submitted for admin review."+(skipped?" "+skipped+" already pending or approved; no duplicate request was created.":"");
       $("ta2RequestForm").reset();await refresh();
     }catch(error){$("ta2RequestMessage").textContent=error.message;}
     finally{button.disabled=false;}
