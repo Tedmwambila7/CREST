@@ -204,6 +204,8 @@ as $$
 declare
   v_teacher uuid;
   v_teacher_name text;
+  v_legacy_forms text[];
+  v_legacy_subjects text[];
   v_forms text[];
   v_subjects text[];
   v_students integer:=0;
@@ -216,23 +218,27 @@ declare
   v_inbox integer:=0;
   v_timetable integer:=0;
 begin
-  select t.id,t.full_name into v_teacher,v_teacher_name
+  select t.id,t.full_name,t.forms,t.subjects into v_teacher,v_teacher_name,v_legacy_forms,v_legacy_subjects
   from public.crest_teacher_sessions s
   join public.crest_teacher_accounts t on t.id=s.teacher_id
   where s.token=p_token and t.is_active=true;
   if v_teacher is null then raise exception 'Teacher session expired. Please sign in again.'; end if;
 
-  select coalesce(array_agg(distinct class_name),'{}'::text[]),
-         coalesce(array_agg(distinct subject),'{}'::text[])
-  into v_forms,v_subjects
-  from public.crest_teacher_class_requests
-  where teacher_id=v_teacher and status='approved';
+  select coalesce(array_agg(value order by value),'{}'::text[]) into v_forms from (
+    select unnest(coalesce(v_legacy_forms,'{}'::text[])) as value
+    union select class_name from public.crest_teacher_class_requests
+      where teacher_id=v_teacher and status='approved'
+  ) assigned_forms;
+  select coalesce(array_agg(value order by value),'{}'::text[]) into v_subjects from (
+    select unnest(coalesce(v_legacy_subjects,'{}'::text[])) as value
+    union select subject from public.crest_teacher_class_requests
+      where teacher_id=v_teacher and status='approved'
+  ) assigned_subjects;
 
   select count(*) into v_students from public.crest_students
   where class_name=any(v_forms);
 
-  select count(*) into v_approved
-  from public.crest_teacher_class_requests where teacher_id=v_teacher and status='approved';
+  v_approved:=cardinality(v_forms)*cardinality(v_subjects);
   select count(*) into v_pending
   from public.crest_teacher_class_requests where teacher_id=v_teacher and status='pending_admin';
 
