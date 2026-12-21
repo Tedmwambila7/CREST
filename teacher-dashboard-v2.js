@@ -41,8 +41,8 @@
       <section class="ta2-panel">
         <div class="ta2-head"><div><h3>Request classes and subjects</h3><div class="ta2-muted">Select multiple forms and subjects. Every form-subject combination is sent separately for administrator approval.</div></div></div>
         <form id="ta2RequestForm">
-          <div class="ta2-request-grid"><div><label for="ta2Forms">Choose classes / forms</label><select id="ta2Forms" multiple required size="4">${forms.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")}</select></div><div><label for="ta2Subjects">Choose subjects</label><select id="ta2Subjects" multiple required size="5">${subjects.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("")}</select></div></div>
-          <div class="ta2-muted" style="margin-top:8px">Tip: hold Ctrl (or use the multi-select controls on your device) to choose more than one option. On mobile, tap the options you want.</div>
+          <div class="ta2-request-grid"><div><label for="ta2Forms">Choose classes / forms</label><div id="ta2Forms" class="ta2-check-grid">${forms.map(v=>'<label class="ta2-check"><input type="checkbox" data-form value="'+esc(v)+'"><span>'+esc(v)+'</span></label>').join("")}</div></div><div><label for="ta2Subjects">Choose subjects</label><div id="ta2Subjects" class="ta2-check-grid">${subjects.map(v=>'<label class="ta2-check"><input type="checkbox" data-subject value="'+esc(v)+'"><span>'+esc(v)+'</span></label>').join("")}</div></div></div>
+          <div class="ta2-muted" style="margin-top:8px">Select as many classes and subjects as you need. Each selected class is paired with each selected subject.</div>
           <button class="ta2-btn" id="ta2SubmitRequest" type="submit">Submit class requests</button><div id="ta2RequestMessage" class="ta2-message" aria-live="polite"></div>
         </form>
         <div style="margin-top:16px"><h3>Your class requests</h3><div id="ta2RequestList" class="ta2-request-list"><div class="ta2-empty">Loading requests…</div></div></div>
@@ -108,8 +108,8 @@
   }
   async function submitRequests(event){
     event.preventDefault();
-    const selectedForms=Array.from($("ta2Forms").selectedOptions).map(x=>x.value);
-    const selectedSubjects=Array.from($("ta2Subjects").selectedOptions).map(x=>x.value);
+    const selectedForms=Array.from($("ta2Forms").querySelectorAll("input[data-form]:checked")).map(x=>x.value);
+    const selectedSubjects=Array.from($("ta2Subjects").querySelectorAll("input[data-subject]:checked")).map(x=>x.value);
     if(!selectedForms.length||!selectedSubjects.length){$("ta2RequestMessage").textContent="Choose at least one class and one subject.";return;}
     const requests=selectedForms.flatMap(form=>selectedSubjects.map(subject=>({form,subject})));
     const button=$("ta2SubmitRequest");button.disabled=true;$("ta2RequestMessage").textContent="Submitting requests…";
