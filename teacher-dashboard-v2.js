@@ -36,8 +36,9 @@
       </div>
       <div class="ta2-panels">
         <section class="ta2-panel"><h3>Student performance trend</h3><div class="ta2-muted">Average marks from assignment marking approved by the administrator.</div><div id="ta2PerformanceChart" class="ta2-bars"><div class="ta2-empty">Loading chart…</div></div></section>
-        <section class="ta2-panel"><h3>Teaching activity summary</h3><div class="ta2-muted">Your current teaching workload.</div><div class="ta2-bars" id="ta2WorkSummary"><div class="ta2-empty">Loading summary…</div></div></section>
+        <section class="ta2-panel"><h3>Student enrolment trend</h3><div class="ta2-muted">New students assigned to your approved classes each month.</div><div id="ta2EnrolmentsChart" class="ta2-bars"><div class="ta2-empty">Loading chart…</div></div></section>
       </div>
+      <section class="ta2-panel"><h3>Teaching activity summary</h3><div class="ta2-muted">Your current teaching workload.</div><div class="ta2-bars" id="ta2WorkSummary"><div class="ta2-empty">Loading summary…</div></div></section>
       <section class="ta2-panel">
         <div class="ta2-head"><div><h3>Request classes and subjects</h3><div class="ta2-muted">Select multiple forms and subjects. Every form-subject combination is sent separately for administrator approval.</div></div></div>
         <form id="ta2RequestForm">
@@ -93,7 +94,7 @@
       $("ta2Pending").textContent=Number(data.pending_requests||0).toLocaleString();
       renderBars("ta2EarningsChart",data.monthly,"earnings",money);
       renderActivity(data.monthly);
-      renderPerformance(data.performance);
+      renderPerformance(data.performance);\n      renderBars("ta2EnrolmentsChart",data.enrolments,"students",value=>Number(value).toLocaleString());
       $("ta2WorkSummary").innerHTML=[
         ["Forwarded student work",data.forwarded_work],
         ["Published timetable periods",data.timetable_periods],
@@ -103,7 +104,7 @@
       await loadRequests();
     }catch(error){
       $("ta2Error").textContent="Dashboard data could not load: "+error.message+". Confirm that the teacher dashboard database update has been run in Supabase.";
-      ["ta2EarningsChart","ta2ActivityChart","ta2PerformanceChart","ta2WorkSummary","ta2RequestList"].forEach(id=>{const n=$(id);if(n)n.innerHTML='<div class="ta2-empty">Database setup is required to load this section.</div>';});
+      ["ta2EarningsChart","ta2ActivityChart","ta2PerformanceChart","ta2EnrolmentsChart","ta2WorkSummary","ta2RequestList"].forEach(id=>{const n=$(id);if(n)n.innerHTML='<div class="ta2-empty">Database setup is required to load this section.</div>';});
     }finally{if(button)button.disabled=false;}
   }
   async function submitRequests(event){
