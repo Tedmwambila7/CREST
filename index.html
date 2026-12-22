@@ -769,6 +769,92 @@
       }
     }
 
+
+    /* Student portal: hard reset of oversized hero artwork and first viewport. */
+    body.student-view main{padding-top:10px!important}
+    body.student-view main>.crest-dashboard-layout{
+      position:relative!important;display:grid!important;
+      grid-template-columns:minmax(0,1fr) minmax(280px,330px)!important;
+      align-items:start!important;align-content:start!important;
+      gap:14px!important;width:100%!important;height:auto!important;
+      min-height:0!important;margin:0 0 14px!important;
+    }
+    body.student-view main>.crest-dashboard-layout>.crest-student-hero{
+      position:relative!important;display:grid!important;
+      grid-template-columns:minmax(0,1fr) minmax(145px,205px)!important;
+      align-items:center!important;align-content:start!important;
+      width:100%!important;height:auto!important;min-height:0!important;
+      max-height:none!important;margin:0!important;padding:20px!important;
+      overflow:hidden!important;box-sizing:border-box!important;
+    }
+    body.student-view main>.crest-dashboard-layout>.crest-student-hero>.crest-student-hero-copy{
+      position:relative!important;z-index:2!important;min-width:0!important;
+    }
+    body.student-view main>.crest-dashboard-layout>.crest-student-hero>.crest-student-hero-art{
+      position:relative!important;inset:auto!important;float:none!important;
+      display:block!important;align-self:center!important;justify-self:end!important;
+      width:100%!important;max-width:205px!important;height:auto!important;
+      min-height:0!important;max-height:none!important;margin:0!important;
+      transform:none!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-hero-image-frame{
+      position:relative!important;width:100%!important;height:132px!important;
+      min-height:132px!important;max-height:132px!important;overflow:hidden!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-hero-image-frame img{
+      display:block!important;width:100%!important;height:100%!important;
+      object-fit:cover!important;object-position:center 25%!important;
+    }
+    body.student-view main>.crest-dashboard-layout>.crest-student-shortcuts{
+      position:relative!important;align-self:start!important;
+      width:100%!important;height:auto!important;min-height:0!important;
+      max-height:none!important;margin:0!important;padding:14px!important;
+      box-sizing:border-box!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-grid{
+      display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+      gap:7px!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-card{
+      display:flex!important;align-items:center!important;min-height:44px!important;
+      height:auto!important;padding:7px 9px!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-icon{
+      display:grid!important;place-items:center!important;visibility:visible!important;
+      opacity:1!important;flex:0 0 34px!important;width:34px!important;height:34px!important;
+      color:#fff!important;font-size:15px!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-icon i{
+      display:inline-block!important;visibility:visible!important;opacity:1!important;
+      color:inherit!important;font-size:inherit!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-text{
+      display:flex!important;flex-direction:column!important;min-width:0!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-text strong{
+      display:block!important;color:#fff!important;font-size:12px!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-text small{
+      display:block!important;color:#cbd5e1!important;font-size:10px!important;
+    }
+    @media(max-width:900px){
+      body.student-view main>.crest-dashboard-layout{grid-template-columns:minmax(0,1fr)!important}
+      body.student-view main>.crest-dashboard-layout>.crest-student-hero{
+        grid-template-columns:minmax(0,1fr) 180px!important;
+      }
+    }
+    @media(max-width:620px){
+      body.student-view main>.crest-dashboard-layout>.crest-student-hero{
+        grid-template-columns:minmax(0,1fr)!important;
+      }
+      body.student-view main>.crest-dashboard-layout>.crest-student-hero>.crest-student-hero-art{
+        display:none!important;
+      }
+      body.student-view main>.crest-dashboard-layout .crest-shortcut-grid{
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+      }
+    }
+
 </style>
 </head>
 <body class="student-view">
