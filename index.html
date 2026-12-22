@@ -1020,11 +1020,28 @@
 
     /* VIEW SWITCHING LOGIC */
     function showMainView(viewName) {
-      const homeView=document.getElementById('homeMainView'), portalView=document.getElementById('studentPortalView'), voiceView=document.getElementById('voiceLessonsView'), videoView=document.getElementById('videoLessonsView');
-      homeView.style.display=viewName==='home'?'block':'none'; portalView.style.display=viewName==='portal'?'block':'none';
-      if(voiceView)voiceView.style.display=viewName==='voiceLessons'?'block':'none'; if(videoView)videoView.style.display=viewName==='videoLessons'?'block':'none';
-      if(viewName==='portal')loadWork(); if(viewName==='voiceLessons'&&window.crestVoiceStudentLoad)window.crestVoiceStudentLoad(); if(viewName==='videoLessons'&&window.crestVideoStudentLoad)window.crestVideoStudentLoad();
+      const validViews = ['home','portal','voiceLessons','videoLessons','resources'];
+      if (!validViews.includes(viewName)) return;
+      const homeView=document.getElementById('homeMainView');
+      const portalView=document.getElementById('studentPortalView');
+      const voiceView=document.getElementById('voiceLessonsView');
+      const videoView=document.getElementById('videoLessonsView');
+      const resourceView=document.getElementById('resourcesView');
+      if (homeView) homeView.style.display = viewName === 'home' ? 'block' : 'none';
+      if (portalView) portalView.style.display = viewName === 'portal' ? 'block' : 'none';
+      if (voiceView) voiceView.style.display = viewName === 'voiceLessons' ? 'block' : 'none';
+      if (videoView) videoView.style.display = viewName === 'videoLessons' ? 'block' : 'none';
+      if (resourceView) resourceView.style.display = viewName === 'resources' ? 'block' : 'none';
+      document.querySelectorAll('#voiceLessonsNav,#videoLessonsNav,#resourcesNav').forEach(a => a.classList.remove('active'));
+      const activeNav = document.getElementById(viewName === 'voiceLessons' ? 'voiceLessonsNav' : viewName === 'videoLessons' ? 'videoLessonsNav' : viewName === 'resources' ? 'resourcesNav' : '');
+      if (activeNav) activeNav.classList.add('active');
+      if (viewName === 'portal' && typeof loadWork === 'function') loadWork();
+      if (viewName === 'voiceLessons' && window.crestVoiceStudentLoad) window.crestVoiceStudentLoad();
+      if (viewName === 'videoLessons' && window.crestVideoStudentLoad) window.crestVideoStudentLoad();
+      if (viewName === 'resources' && window.crestChooseResourceLevel && !window.crestStudentResourceViewReady) window.crestStudentResourceViewReady = true;
+      window.scrollTo({top: 0, behavior: 'smooth'});
     }
+    window.showMainView = showMainView;
 
     /* STUDENT PORTAL TAB SWITCHER */
     function switchPortalTab(tab) {
