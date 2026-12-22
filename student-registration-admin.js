@@ -4,35 +4,41 @@
   const forms=["Form 1","Form 2","Form 3","Form 4"];
   const adminKey=()=>sessionStorage.getItem("crestAdminKey")||"";
   async function rpc(name,args){
-    const r=await fetch(SUPABASE_URL.replace(/\/+$/,"")+"/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY},body:JSON.stringify(args||{})});
+    const r=await fetch("https://otjybdiyoqnsynjbofuj.supabase.co/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json",apikey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQi:1792489598,"Authorization":"Bearer "+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQi:1792489598"},body:JSON.stringify(args||{})});
     const raw=await r.text();let d=null;try{d=raw?JSON.parse(raw):null}catch(_){}
-    if(!r.ok)throw Error(d?.message||d?.details||"Request failed ("+r.status+").");
+    if(!r.ok)throw Error(d?.message||d?.details||d?.hint||("Request failed ("+r.status+")."));
     return d;
   }
   function notice(msg,good=true){const n=$("crestPendingNotice");if(!n)return;n.textContent=msg;n.style.display="block";n.style.color=good?"#34d399":"#f87171";}
-  function node(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
+  function el(tag,txt){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;return n;}
+  function safeDate(v){const d=new Date(v);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString();}
+  function cardFor(r){
+    const card=el("article");card.style.cssText="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;border:1px solid var(--border-color);border-radius:15px;background:var(--card-bg,rgba(15,23,42,.35));";
+    const top=el("div");top.style.cssText="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap";
+    const who=el("div");const name=el("strong",r.name||"Unnamed student");name.style.cssText="display:block;font-size:16px";const sub=el("span",(r.phone||"No phone number")+" · Submitted "+safeDate(r.created_at));sub.style.cssText="display:block;color:var(--text-muted);font-size:12px;margin-top:5px";who.append(name,sub);
+    const status=el("span","PENDING APPROVAL");status.style.cssText="background:rgba(234,179,8,.13);color:#eab308;border:1px solid rgba(234,179,8,.35);padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800;letter-spacing:.04em";top.append(who,status);
+    const details=el("div");details.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px";
+    [["Full name",r.name],["Phone number",r.phone],["Email address",r.email||"Not provided"],["Registration date",safeDate(r.created_at)]].forEach(([k,v])=>{const d=el("div");d.style.cssText="padding:9px 11px;border-radius:9px;background:rgba(148,163,184,.07)";const l=el("small",k);l.style.cssText="display:block;color:var(--text-muted);font-size:11px";const val=el("span",v||"Not provided");val.style.cssText="display:block;font-weight:600;margin-top:3px;overflow-wrap:anywhere";d.append(l,val);details.append(d);});
+    const controls=el("div");controls.style.cssText="display:flex;gap:9px;align-items:center;flex-wrap:wrap";
+    const form=document.createElement("select");form.style.cssText="flex:1 1 150px;min-width:145px;padding:10px;border-radius:9px;background:#0f172a;color:#fff;border:1px solid var(--border-color)";form.append(new Option("Assign class before approval…",""));forms.forEach(f=>form.add(new Option(f,f)));
+    const approve=el("button","Approve account");approve.type="button";approve.className="mini-btn blue";
+    const reject=el("button","Reject");reject.type="button";reject.className="mini-btn";
+    approve.addEventListener("click",async()=>{if(!form.value){notice("Choose the student's class before approving.",false);return;}approve.disabled=reject.disabled=true;approve.textContent="Approving…";try{await rpc("admin_review_student_registration",{p_key:adminKey(),p_registration_id:r.id,p_action:"approve",p_form:form.value});notice((r.name||"Student")+" approved and assigned to "+form.value+".");await load();}catch(e){notice("Approval failed: "+e.message,false);}finally{approve.disabled=reject.disabled=false;approve.textContent="Approve account";}});
+    reject.addEventListener("click",async()=>{if(!confirm("Reject the registration request from "+(r.name||"this student")+"?"))return;approve.disabled=reject.disabled=true;try{await rpc("admin_review_student_registration",{p_key:adminKey(),p_registration_id:r.id,p_action:"reject",p_form:null});notice("Registration request rejected.");await load();}catch(e){notice("Rejection failed: "+e.message,false);}finally{approve.disabled=reject.disabled=false;}});
+    controls.append(form,approve,reject);card.append(top,details,controls);return card;
+  }
   async function load(){
     const root=$("crestPendingRegistrations");if(!root)return;
-    if(sessionStorage.getItem("crestAdminOK")!=="1"||!adminKey()){root.textContent="Sign in as administrator to review requests.";return;}
-    root.textContent="Loading requests…";
-    try{
-      const rows=await rpc("admin_pending_student_registrations",{p_key:adminKey()})||[];
-      root.textContent="";
-      if(!rows.length){root.appendChild(node("p","No student registration requests are waiting for approval."));return;}
-      rows.forEach(r=>{
-        const card=node("div");card.style.cssText="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;border:1px solid var(--border-color);border-radius:14px;margin-bottom:10px";
-        const info=node("div");info.style.cssText="flex:1 1 190px;min-width:0";info.append(node("strong",r.name),node("small",r.phone+" · "+new Date(r.created_at).toLocaleString()));info.lastChild.style.cssText="display:block;color:var(--text-muted);margin-top:4px;font-size:11px";
-        const form=document.createElement("select");form.style.cssText="flex:1 1 130px;min-width:120px;padding:10px;border-radius:9px;background:#0f172a;color:#fff;border:1px solid var(--border-color)";form.appendChild(new Option("Assign class…",""));forms.forEach(f=>form.appendChild(new Option(f,f)));
-        const approve=node("button","Approve");approve.type="button";approve.className="mini-btn blue";
-        const reject=node("button","Reject");reject.type="button";reject.className="mini-btn";
-        approve.addEventListener("click",async()=>{if(!form.value){notice("Select the student's official class before approving.",false);return;}approve.disabled=true;reject.disabled=true;try{await rpc("admin_review_student_registration",{p_key:adminKey(),p_registration_id:r.id,p_action:"approve",p_form:form.value});notice(r.name+" approved and added to "+form.value+".");window.location.reload();}catch(e){notice(e.message,false);approve.disabled=false;reject.disabled=false;}});
-        reject.addEventListener("click",async()=>{if(!window.confirm("Reject the registration request from "+r.name+"?"))return;approve.disabled=true;reject.disabled=true;try{await rpc("admin_review_student_registration",{p_key:adminKey(),p_registration_id:r.id,p_action:"reject",p_form:null});notice("Registration request rejected.");await load();}catch(e){notice(e.message,false);approve.disabled=false;reject.disabled=false;}});
-        card.append(info,form,approve,reject);root.appendChild(card);
-      });
-    }catch(e){root.textContent="Could not load registration requests: "+e.message;}
+    if(sessionStorage.getItem("crestAdminOK")!=="1"||!adminKey()){root.textContent="Sign in as administrator to review student requests.";return;}
+    root.textContent="Loading student registration requests…";
+    try{const rows=await rpc("admin_pending_student_registrations",{p_key:adminKey()});root.textContent="";
+      const list=Array.isArray(rows)?rows:[];if(!list.length){root.append(el("p","No student registration requests are waiting for approval."));return;}
+      const count=el("p",list.length+" student registration request"+(list.length===1?"":"s")+" awaiting review");count.style.cssText="margin:0 0 4px;color:var(--text-muted);font-size:12px";root.append(count);list.forEach(r=>root.append(cardFor(r)));
+    }catch(e){root.textContent="Could not load student requests: "+e.message;notice("Check that the student-registration database migration has been run in Supabase. "+e.message,false);}
   }
   function boot(){if($("crestPendingRegistrations")&&sessionStorage.getItem("crestAdminOK")==="1")load();}
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
-  new MutationObserver(boot).observe(document.body,{attributes:true,attributeFilter:["class"]});
   window.crestLoadPendingRegistrations=load;
+  let observerStarted=false;function observe(){if(observerStarted||!document.body)return;observerStarted=true;new MutationObserver(()=>{if($("crestPendingRegistrations")&&sessionStorage.getItem("crestAdminOK")==="1")load();}).observe(document.body,{childList:true,subtree:true});}
+  observe();
 })();
