@@ -454,6 +454,69 @@
     @media(max-width:760px){body.student-view main{padding:22px 16px!important}.crest-student-hero{grid-template-columns:1fr!important;padding:27px 22px!important;gap:24px!important}.crest-student-hero-art{justify-self:start;width:min(100%,480px)}.crest-hero-image-frame{height:205px}.crest-hero-description{font-size:14px!important}.crest-section-heading{align-items:flex-start}.crest-heading-emblem{display:none}body.student-view #hubView{grid-template-columns:1fr!important}.crest-noticeboard{align-items:flex-start}.crest-notice-tag{display:none}}
     @media(max-width:480px){.crest-shortcut-grid{grid-template-columns:1fr;gap:10px}.crest-shortcut-card{min-height:84px;padding:13px}.crest-shortcut-icon{width:44px;height:44px;flex-basis:44px}.crest-student-hero h1{font-size:32px!important}.crest-hero-values{gap:12px}.crest-hero-search{min-height:54px}.crest-search-hint{display:none}.crest-noticeboard{padding:14px}.crest-hero-image-frame{height:180px}}
 
+    /* Final first-screen layout: remove oversized top spacing and keep welcome text above the fold. */
+    html,body.student-view{margin:0!important;padding:0!important}
+    body.student-view>header{
+      min-height:0!important;height:auto!important;padding:9px clamp(12px,2vw,28px)!important;
+      gap:14px!important;align-items:center!important;flex-wrap:nowrap!important;
+    }
+    body.student-view>header nav{
+      display:flex!important;align-items:center!important;gap:7px!important;
+      flex-wrap:nowrap!important;overflow-x:auto!important;max-width:calc(100vw - 280px);
+      padding:3px 2px!important;scrollbar-width:thin;
+    }
+    body.student-view>header nav .nav-link,
+    body.student-view>header nav button{
+      flex:0 0 auto!important;padding:7px 9px!important;font-size:11px!important;white-space:nowrap!important;
+    }
+    body.student-view main{
+      width:100%!important;max-width:1600px!important;box-sizing:border-box!important;
+      margin:0 auto!important;padding:12px clamp(12px,2.2vw,30px) 20px!important;
+    }
+    body.student-view main>.crest-dashboard-layout{
+      display:grid!important;grid-template-columns:minmax(0,1fr) minmax(260px,310px)!important;
+      align-items:start!important;gap:12px!important;margin:0 0 12px!important;
+      min-height:0!important;height:auto!important;padding:0!important;
+    }
+    body.student-view main>.crest-dashboard-layout>.crest-student-hero{
+      display:grid!important;grid-template-columns:minmax(0,1fr) minmax(180px,.55fr)!important;
+      align-items:center!important;gap:12px!important;min-height:0!important;height:auto!important;
+      padding:18px!important;margin:0!important;border-radius:20px!important;
+    }
+    body.student-view main>.crest-dashboard-layout .crest-student-hero-copy{align-self:center!important}
+    body.student-view main>.crest-dashboard-layout .crest-student-hero h1{font-size:clamp(25px,2.4vw,36px)!important;margin:5px 0 8px!important}
+    body.student-view main>.crest-dashboard-layout .crest-welcome-kicker{font-size:9px!important;margin-bottom:8px!important}
+    body.student-view main>.crest-dashboard-layout .crest-hero-eyebrow{margin:3px 0!important;font-size:11px!important}
+    body.student-view main>.crest-dashboard-layout .crest-hero-description{font-size:12px!important;line-height:1.45!important;margin:5px 0 10px!important}
+    body.student-view main>.crest-dashboard-layout .crest-hero-search{min-height:42px!important}
+    body.student-view main>.crest-dashboard-layout .crest-hero-search input{padding:9px 7px!important}
+    body.student-view main>.crest-dashboard-layout .crest-hero-values{margin-top:9px!important;gap:10px!important}
+    body.student-view main>.crest-dashboard-layout .crest-student-hero-art{width:100%!important;max-width:260px!important;padding:7px!important}
+    body.student-view main>.crest-dashboard-layout .crest-hero-image-frame{height:125px!important}
+    body.student-view main>.crest-dashboard-layout .crest-hero-art-caption{padding:7px 2px 0!important}
+    body.student-view main>.crest-dashboard-layout .crest-student-shortcuts{padding:13px!important;border-radius:20px!important}
+    body.student-view main>.crest-dashboard-layout .crest-section-heading{margin:0 0 8px!important}
+    body.student-view main>.crest-dashboard-layout .crest-section-heading h2{font-size:16px!important;margin:3px 0!important}
+    body.student-view main>.crest-dashboard-layout .crest-section-heading p{font-size:10px!important;margin:3px 0!important}
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-grid{gap:6px!important}
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-card{min-height:39px!important;padding:5px 7px!important}
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-icon{width:29px!important;height:29px!important;flex-basis:29px!important}
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-text strong{font-size:11px!important}
+    body.student-view main>.crest-dashboard-layout .crest-shortcut-text small{font-size:9px!important}
+    body.student-view main>.crest-noticeboard{margin:0 0 10px!important;padding:9px 12px!important}
+    @media(max-width:900px){
+      body.student-view>header{align-items:flex-start!important}
+      body.student-view>header nav{max-width:calc(100vw - 190px)!important}
+      body.student-view main>.crest-dashboard-layout{grid-template-columns:minmax(0,1fr)!important}
+      body.student-view main>.crest-dashboard-layout>.crest-student-hero{grid-template-columns:minmax(0,1fr) 210px!important}
+    }
+    @media(max-width:620px){
+      body.student-view>header{display:block!important;padding:8px 12px!important}
+      body.student-view>header nav{max-width:100%!important;margin-top:8px!important}
+      body.student-view main>.crest-dashboard-layout>.crest-student-hero{grid-template-columns:minmax(0,1fr)!important}
+      body.student-view main>.crest-dashboard-layout .crest-student-hero-art{display:none!important}
+    }
+
     /* Keep the student dashboard content visible immediately below the navigation. */
     body.student-view main{padding-top:12px!important;padding-bottom:28px!important}
     body.student-view main > div:first-child{
