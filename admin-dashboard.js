@@ -5,7 +5,7 @@
  function targetFor(key){
   const map={
    exams:'crestExamSubmissions', timetable:'crestTimetableAdmin', work:'workSection',
-   teacherApprovals:'crestTeacherApprovalCentre', chat:'adminChatMessagesLog',
+   teacherApprovals:'crestTeacherApprovalCentre', studentApprovals:'crestStudentApprovals', chat:'adminChatMessagesLog',
    voice:'crestVoiceLessonAdmin', video:'crestVideoLessonAdmin'
   };
   if(key==='top')return $('crestAdminHero')||document.querySelector('body>header');
@@ -13,6 +13,7 @@
   if(key==='students'||key==='teachers')return $('crestAccountManagement');
   if(key==='resources'){const n=$('bookTitle');return n?n.closest('.admin-grid'):null;}
   if(key==='teacherApprovals')return $('crestTeacherApprovalCentre');
+  if(key==='studentApprovals')return $('crestStudentApprovals');
   if(key==='chat'){const n=$('adminChatMessagesLog');return n?n.closest('.catalog-section')||n:null;}
   return $(map[key]||key);
  }
@@ -69,6 +70,8 @@
    '<a href="#top" data-go="top" class="active"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>'+
    '<a href="#students" data-go="students"><i class="fa-solid fa-user-graduate"></i><span>Student Accounts</span></a>'+
    '<a href="#teachers" data-go="teachers"><i class="fa-solid fa-chalkboard-user"></i><span>Teacher Accounts</span></a>'+
+   '<a href="#studentApprovals" data-go="studentApprovals"><i class="fa-solid fa-user-check"></i><span>Student Approvals</span></a>'+
+   '<a href="#teacherApprovals" data-go="teacherApprovals"><i class="fa-solid fa-clipboard-check"></i><span>Teacher Approvals</span></a>'+
    '<a href="#timetable" data-go="timetable"><i class="fa-solid fa-calendar-days"></i><span>Timetable</span></a>'+
    '<a href="#resources" data-go="resources"><i class="fa-solid fa-folder-open"></i><span>Learning Resources</span></a>'+
    '<div class="nav-label">Academic control</div>'+
@@ -100,6 +103,9 @@
    '<a href="#exams" data-go="exams"><i class="fa-solid fa-file-circle-check"></i>Examination Centre</a></div>';
   overview.insertAdjacentElement('afterend',quick);
   document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();go(a.dataset.go)}));
+  // Bring the existing student approval queue into the first admin screen.
+  const studentApprovals=$('crestStudentApprovals');
+  if(studentApprovals)quick.insertAdjacentElement('afterend',studentApprovals);
   initAccountManagement();
   $('crestAdminLogout').addEventListener('click',()=>{if(window.adminSignOut)window.adminSignOut();else{sessionStorage.removeItem('crestAdminOK');sessionStorage.removeItem('crestAdminKey');location.reload();}});
  }
