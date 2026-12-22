@@ -1138,6 +1138,140 @@
       body.student-view .crest-student-shortcuts { width:100%!important; }
     }
 
+
+    /* FIRST-SCREEN WELCOME: fit the complete welcome + campus shortcuts in one viewport. */
+    @media (min-width: 761px) {
+      body.student-view > main {
+        height: 100vh !important;
+        min-height: 100vh !important;
+        overflow-y: auto !important;
+        padding: 12px 18px 18px !important;
+      }
+      body.student-view > main > .crest-dashboard-layout {
+        height: min(520px, calc(100vh - 30px)) !important;
+        min-height: 0 !important;
+        max-height: calc(100vh - 30px) !important;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 310px) !important;
+        align-items: stretch !important;
+        gap: 12px !important;
+        margin: 0 !important;
+      }
+      body.student-view > main > .crest-dashboard-layout > .crest-student-hero,
+      body.student-view > main > .crest-dashboard-layout > .crest-student-shortcuts {
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: 100% !important;
+        box-sizing: border-box !important;
+        margin: 0 !important;
+      }
+      body.student-view > main > .crest-dashboard-layout > .crest-student-hero {
+        padding: 20px !important;
+        grid-template-columns: minmax(0, 1fr) minmax(150px, 34%) !important;
+        gap: 12px !important;
+      }
+      body.student-view .crest-student-hero h1 {
+        font-size: clamp(25px, 2.25vw, 34px) !important;
+        line-height: 1.12 !important;
+        margin: 5px 0 7px !important;
+      }
+      body.student-view .crest-hero-description {
+        font-size: 12px !important;
+        line-height: 1.45 !important;
+        margin: 5px 0 9px !important;
+      }
+      body.student-view .crest-student-hero-copy > div[style*="margin:8px"] {
+        margin: 5px 0 8px !important;
+      }
+      body.student-view .crest-hero-search {
+        min-height: 39px !important;
+      }
+      body.student-view .crest-hero-values {
+        margin-top: 8px !important;
+        gap: 9px !important;
+      }
+      body.student-view .crest-student-hero-art {
+        width: 100% !important;
+        max-width: 225px !important;
+        padding: 7px !important;
+      }
+      body.student-view .crest-hero-image-frame {
+        height: 125px !important;
+      }
+      body.student-view .crest-hero-art-caption {
+        padding: 7px 2px 0 !important;
+      }
+      body.student-view > main > .crest-dashboard-layout > .crest-student-shortcuts {
+        display: flex !important;
+        flex-direction: column !important;
+        padding: 13px !important;
+        overflow: hidden !important;
+      }
+      body.student-view .crest-section-heading {
+        flex: 0 0 auto !important;
+        margin: 0 0 8px !important;
+        gap: 8px !important;
+      }
+      body.student-view .crest-section-heading h2 {
+        font-size: 16px !important;
+        line-height: 1.2 !important;
+        margin: 3px 0 !important;
+      }
+      body.student-view .crest-section-heading p {
+        font-size: 10px !important;
+        line-height: 1.35 !important;
+        margin: 3px 0 !important;
+      }
+      body.student-view .crest-heading-emblem {
+        width: 34px !important;
+        height: 34px !important;
+        flex: 0 0 34px !important;
+      }
+      body.student-view .crest-shortcut-grid {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-template-rows: repeat(7, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      body.student-view .crest-shortcut-card {
+        min-height: 0 !important;
+        height: auto !important;
+        padding: 5px 9px !important;
+        gap: 9px !important;
+        border-radius: 12px !important;
+      }
+      body.student-view .crest-shortcut-icon {
+        width: 32px !important;
+        height: 32px !important;
+        flex-basis: 32px !important;
+        border-radius: 10px !important;
+        font-size: 14px !important;
+      }
+      body.student-view .crest-shortcut-text {
+        gap: 2px !important;
+      }
+      body.student-view .crest-shortcut-text strong {
+        font-size: 11px !important;
+        line-height: 1.2 !important;
+      }
+      body.student-view .crest-shortcut-text small {
+        font-size: 9px !important;
+        line-height: 1.25 !important;
+      }
+    }
+    @media (max-width: 760px) {
+      body.student-view > main {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+      }
+      body.student-view > main > .crest-dashboard-layout {
+        height: auto !important;
+        max-height: none !important;
+      }
+    }
+
   </style>
 </head>
 <body class="student-view">
