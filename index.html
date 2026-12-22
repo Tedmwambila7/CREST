@@ -2808,7 +2808,7 @@ let lessons=[],busy=false;const el=id=>document.getElementById(id);
 function badge(){const n=lessons.filter(x=>!x.played).length,b=el('voiceLessonCountBadge'),t=el('voiceLessonsUnreadText');if(b){b.textContent=n;b.style.display=n?'inline-flex':'none';}if(t)t.textContent=n?n+' lesson(s) not played yet':'You are all caught up.';}
 window.crestVoiceStudentLoad=async function(){
  if(!studentSession||!studentSession.token||busy)return;busy=true;
- try{lessons=await rpc('crest_voice_student_list',{p_token:studentSession.token})||[];await Promise.all(lessons.map(async x=>{if(x.audio_storage_bucket&&x.audio_storage_path)x._privateUrl=await crestStudentPrivateUrl(x.audio_storage_bucket,x.audio_storage_path);}));badge();draw();}
+ try{lessons=await rpc('crest_voice_student_list',{p_token:studentSession.token})||[];await Promise.all(lessons.map(async x=>{if(x.audio_storage_bucket&&x.audio_storage_path){try{x._privateUrl=await crestStudentPrivateUrl(x.audio_storage_bucket,x.audio_storage_path);}catch(fileError){console.warn('Could not prepare voice lesson file',x.id,fileError);}}}));badge();draw();}
  catch(e){const b=el('voiceLessonsList');if(b)b.textContent='Could not load lessons: '+e.message;}
  finally{busy=false;}
 };
@@ -2828,11 +2828,15 @@ setInterval(()=>{if(studentSession&&!busy)window.crestVoiceStudentLoad();},90000
 
 <script>
 (function(){
+async function crestStudentPrivateUrl(bucket,path){
+ const response=await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({role:'student',session_token:studentSession.token,action:'signed-url',bucket,path})});
+ const data=await response.json().catch(()=>({}));if(!response.ok||!data.signedUrl)throw new Error(data.error||'Could not open this lesson file.');return data.signedUrl;
+}
 let lessons=[],busy=false;const el=id=>document.getElementById(id);
 function badge(){const n=lessons.filter(x=>!x.played).length,b=el('videoLessonCountBadge'),t=el('videoLessonsUnreadText');if(b){b.textContent=n;b.style.display=n?'inline-flex':'none';}if(t)t.textContent=n?n+' video lesson(s) not watched yet':'You are all caught up.';}
 window.crestVideoStudentLoad=async function(){
  if(!studentSession||!studentSession.token||busy)return;busy=true;
- try{lessons=await rpc('crest_video_student_list',{p_token:studentSession.token})||[];await Promise.all(lessons.map(async x=>{if(x.video_storage_bucket&&x.video_storage_path)x._privateUrl=await crestStudentPrivateUrl(x.video_storage_bucket,x.video_storage_path);}));badge();draw();}
+ try{lessons=await rpc('crest_video_student_list',{p_token:studentSession.token})||[];await Promise.all(lessons.map(async x=>{if(x.video_storage_bucket&&x.video_storage_path){try{x._privateUrl=await crestStudentPrivateUrl(x.video_storage_bucket,x.video_storage_path);}catch(fileError){console.warn('Could not prepare video lesson file',x.id,fileError);}}}));badge();draw();}
  catch(e){const b=el('videoLessonsList');if(b)b.textContent='Could not load video lessons: '+e.message;}
  finally{busy=false;}
 };
