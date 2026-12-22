@@ -4,7 +4,7 @@
   const forms=["Form 1","Form 2","Form 3","Form 4"];
   const adminKey=()=>sessionStorage.getItem("crestAdminKey")||"";
   async function rpc(name,args){
-    const r=await fetch("https://otjybdiyoqnsynjbofuj.supabase.co/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json",apikey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQi:1792489598,"Authorization":"Bearer "+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQi:1792489598"},body:JSON.stringify(args||{})});
+    const r=await fetch("https://otjybdiyoqnsynjbofuj.supabase.co/rest/v1/rpc/"+name,{method:"POST",headers:{"Content-Type":"application/json",apikey:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODk1OTgsImV4cCI6MjEwODA2NTU5OH0.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc"Authorization":"Bearer "+ "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQi:1792489598"},body:JSON.stringify(args||{})});
     const raw=await r.text();let d=null;try{d=raw?JSON.parse(raw):null}catch(_){}
     if(!r.ok)throw Error(d?.message||d?.details||d?.hint||("Request failed ("+r.status+")."));
     return d;
