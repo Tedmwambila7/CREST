@@ -2829,7 +2829,7 @@ setInterval(()=>{if(studentSession&&!busy)window.crestVoiceStudentLoad();},90000
 <script>
 (function(){
 async function crestStudentPrivateUrl(bucket,path){
- const response=await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({role:'student',session_token:studentSession.token,action:'signed-url',bucket,path})});
+  const response=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({role:'student',session_token:studentSession.token,action:'signed-url',bucket,path})});
  const data=await response.json().catch(()=>({}));if(!response.ok||!data.signedUrl)throw new Error(data.error||'Could not open this lesson file.');return data.signedUrl;
 }
 let lessons=[],busy=false;const el=id=>document.getElementById(id);
