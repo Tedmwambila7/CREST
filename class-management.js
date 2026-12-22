@@ -37,13 +37,19 @@
         who.append(name,phone);
         const select=document.createElement("select");
         forms.forEach(form=>{const op=document.createElement("option");op.value=form;op.textContent=form;select.appendChild(op);});
-        if(student.form && forms.includes(student.form))select.value=student.form;
+        const savedClass=student.class_name || student.form || "";
+        if(savedClass && forms.includes(savedClass))select.value=savedClass;
         const save=document.createElement("button");save.type="button";save.className="mini-btn blue";save.textContent="Save class";
         save.addEventListener("click",async()=>{
-          save.disabled=true;
-          try{await rpc("admin_set_student_form",{p_key:key(),p_phone:student.phone,p_form:select.value});notice(student.name+" is now assigned to "+select.value+".");}
-          catch(e){notice(e.message,false);}
-          finally{save.disabled=false;}
+          const chosen=select.value;
+          save.disabled=true;save.textContent="Saving…";
+          try{
+            const result=await rpc("admin_set_student_class",{p_key:key(),p_phone:student.phone,p_class_name:chosen});
+            if(result!==true)throw new Error("The database did not confirm the class update. Please try again.");
+            await load();
+            notice(student.name+" is now assigned to "+chosen+". The saved class has been reloaded from the database.");
+          }catch(e){notice("Could not save "+student.name+"'s class: "+e.message,false);}
+          finally{save.disabled=false;save.textContent="Save class";}
         });
         row.append(who,select,save);root.appendChild(row);
       });
