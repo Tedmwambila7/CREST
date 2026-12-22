@@ -454,6 +454,25 @@
     @media(max-width:760px){body.student-view main{padding:22px 16px!important}.crest-student-hero{grid-template-columns:1fr!important;padding:27px 22px!important;gap:24px!important}.crest-student-hero-art{justify-self:start;width:min(100%,480px)}.crest-hero-image-frame{height:205px}.crest-hero-description{font-size:14px!important}.crest-section-heading{align-items:flex-start}.crest-heading-emblem{display:none}body.student-view #hubView{grid-template-columns:1fr!important}.crest-noticeboard{align-items:flex-start}.crest-notice-tag{display:none}}
     @media(max-width:480px){.crest-shortcut-grid{grid-template-columns:1fr;gap:10px}.crest-shortcut-card{min-height:84px;padding:13px}.crest-shortcut-icon{width:44px;height:44px;flex-basis:44px}.crest-student-hero h1{font-size:32px!important}.crest-hero-values{gap:12px}.crest-hero-search{min-height:54px}.crest-search-hint{display:none}.crest-noticeboard{padding:14px}.crest-hero-image-frame{height:180px}}
 
+    /* Premium international student dashboard finish */
+    body.student-view .crest-student-hero{
+      position:relative;isolation:isolate;overflow:hidden;
+      border:1px solid rgba(125,211,252,.34)!important;
+      background:radial-gradient(ellipse at 82% 12%,rgba(14,165,233,.28),transparent 38%),radial-gradient(ellipse at 12% 100%,rgba(99,102,241,.22),transparent 42%),linear-gradient(125deg,#07152e 0%,#102b52 48%,#172554 100%)!important;
+      box-shadow:0 24px 60px rgba(2,8,23,.42),inset 0 1px 0 rgba(255,255,255,.12)!important;
+    }
+    body.student-view .crest-welcome-kicker{display:inline-flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid rgba(125,211,252,.25);border-radius:999px;background:rgba(8,47,73,.55);color:#bae6fd;font-size:10px;font-weight:900;letter-spacing:.12em}
+    body.student-view .crest-student-hero h1{font-size:clamp(34px,4vw,54px)!important;line-height:1.08!important;letter-spacing:-.045em;text-shadow:0 5px 25px rgba(0,0,0,.24)}
+    body.student-view .crest-student-hero-art{border-color:rgba(186,230,253,.38);background:linear-gradient(145deg,rgba(255,255,255,.15),rgba(255,255,255,.04));box-shadow:0 24px 55px rgba(0,0,0,.35)}
+    body.student-view .crest-hero-image-frame{height:clamp(190px,18vw,260px);background:linear-gradient(135deg,#0c4a6e,#312e81)}
+    body.student-view .crest-hero-image-frame img{filter:saturate(1.13) contrast(1.06);image-rendering:auto}
+    body.student-view .crest-student-shortcuts{border-color:rgba(125,211,252,.3)!important;background:radial-gradient(ellipse at top right,rgba(14,165,233,.16),transparent 45%),linear-gradient(155deg,#102344,#071326)!important;box-shadow:0 22px 50px rgba(0,0,0,.3)!important}
+    body.student-view .crest-shortcut-card{border-color:rgba(148,197,255,.2);background:linear-gradient(115deg,rgba(30,58,95,.92),rgba(9,20,42,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(0,0,0,.14)}
+    body.student-view .crest-shortcut-card:hover{transform:translateY(-2px) scale(1.012);border-color:rgba(125,211,252,.65);box-shadow:0 12px 25px rgba(2,132,199,.16)}
+    body.student-view .crest-shortcut-icon{box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+    body.student-view #studentPortalView{scroll-margin-top:22px}
+    @media(prefers-reduced-motion:reduce){body.student-view .crest-shortcut-card{transition:none}}
+
     /* Persistent admin sign-in shortcut — available from student portal */
     .crest-admin-quick-access{position:fixed;right:22px;top:108px;z-index:1200;display:flex;align-items:center;gap:10px;padding:11px 15px;border:1px solid rgba(125,211,252,.38);border-radius:14px;background:linear-gradient(135deg,#10284a,#07162e);color:#e0f2fe;text-decoration:none;font-size:12px;font-weight:800;letter-spacing:.02em;box-shadow:0 10px 28px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.08);transition:transform .2s,border-color .2s,background .2s}
     .crest-admin-quick-access i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(56,189,248,.15);color:#7dd3fc;font-size:15px}
@@ -1027,11 +1046,22 @@
       const voiceView=document.getElementById('voiceLessonsView');
       const videoView=document.getElementById('videoLessonsView');
       const resourceView=document.getElementById('resourcesView');
+      const dashboardLayout=document.querySelector('.crest-dashboard-layout');
+      const noticeboard=document.querySelector('.crest-noticeboard');
+      if (dashboardLayout) dashboardLayout.style.display = viewName === 'home' ? '' : 'none';
+      if (noticeboard) noticeboard.style.display = viewName === 'home' ? '' : 'none';
       if (homeView) homeView.style.display = viewName === 'home' ? 'block' : 'none';
       if (portalView) portalView.style.display = viewName === 'portal' ? 'block' : 'none';
       if (voiceView) voiceView.style.display = viewName === 'voiceLessons' ? 'block' : 'none';
       if (videoView) videoView.style.display = viewName === 'videoLessons' ? 'block' : 'none';
       if (resourceView) resourceView.style.display = viewName === 'resources' ? 'block' : 'none';
+      if (viewName === 'portal') {
+        switchPortalTab('assignments');
+        requestAnimationFrame(() => {
+          const target=document.getElementById('studentPortalView');
+          if (target) target.scrollIntoView({behavior:'smooth',block:'start'});
+        });
+      }
       document.querySelectorAll('#voiceLessonsNav,#videoLessonsNav,#resourcesNav').forEach(a => a.classList.remove('active'));
       const activeNav = document.getElementById(viewName === 'voiceLessons' ? 'voiceLessonsNav' : viewName === 'videoLessons' ? 'videoLessonsNav' : viewName === 'resources' ? 'resourcesNav' : '');
       if (activeNav) activeNav.classList.add('active');
