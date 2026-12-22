@@ -5,18 +5,24 @@
  function targetFor(key){
   const map={
    exams:'crestExamSubmissions', timetable:'crestTimetableAdmin', work:'workSection',
-   teachers:'crestTeacherAccounts', students:'crestStudentAccounts', teacherApprovals:'crestTeacherApprovalCentre', chat:'adminChatMessagesLog',
+   teacherApprovals:'crestTeacherApprovalCentre', chat:'adminChatMessagesLog',
    voice:'crestVoiceLessonAdmin', video:'crestVideoLessonAdmin'
   };
+  if(key==='top')return $('crestAdminHero')||document.querySelector('body>header');
+  // Student and teacher records live in one dynamically-created account panel.
+  if(key==='students'||key==='teachers')return $('crestAccountManagement');
   if(key==='resources'){const n=$('bookTitle');return n?n.closest('.admin-grid'):null;}
-  if(key==='students')return $('crestStudentAccounts');
-  if(key==='teachers')return $('crestTeacherAccounts');
   if(key==='teacherApprovals')return $('crestTeacherApprovalCentre');
   if(key==='chat'){const n=$('adminChatMessagesLog');return n?n.closest('.catalog-section')||n:null;}
   return $(map[key]||key);
  }
  function go(key){
-  const node=targetFor(key); if(!node)return;
+  const node=targetFor(key);
+  if(!node)return;
+  if(key==='students'||key==='teachers'){
+   const tab= document.querySelector('#crestAccountManagement [data-cam-tab="'+key+'"]');
+   if(tab)tab.click();
+  }
   node.scrollIntoView({behavior:'smooth',block:'start'});
   document.querySelectorAll('#crestAdminSidebar a').forEach(a=>a.classList.toggle('active',a.dataset.go===key));
  }
