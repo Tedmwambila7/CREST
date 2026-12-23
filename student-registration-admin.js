@@ -5,13 +5,17 @@
   // This file loads outside admin.html's private inline-script scope.
   const API_URL="https://otjybdiyoqnsynjbofuj.supabase.co";
   const API_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODk1OTgsImV4cCI6MjEwODA2NTU5OH0.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc";
-  const adminKey=()=>sessionStorage.getItem("crestAdminKey")||"";
+  const adminKey=()=>{const saved=sessionStorage.getItem("crestAdminKey")||"";const splitAt=saved.indexOf("|");if(splitAt<0)return saved;const canonical=saved.slice(0,splitAt).toLowerCase().replace(/\s+/g," ").trim()+saved.slice(splitAt);if(canonical!==saved)sessionStorage.setItem("crestAdminKey",canonical);return canonical;};
   async function rpc(name,args){
     const base=API_URL;
     const key=API_KEY;
-    const headers={"Content-Type":"application/json",apikey:key};
-    if(key.startsWith("eyJ"))headers.Authorization="Bearer "+key;
-    const r=await fetch(base.replace(/\\/+$/,"")+"/rest/v1/rpc/"+name,{method:"POST",headers,body:JSON.stringify(args||{})});
+    const headers={"Content-Type":"application/json",apikey:key,Authorization:"Bearer "+key};
+    const controller=new AbortController();
+    const timeout=window.setTimeout(()=>controller.abort(),15000);
+    let r;
+    try{r=await fetch(base+"/rest/v1/rpc/"+name,{method:"POST",headers,body:JSON.stringify(args||{}),signal:controller.signal});}
+    catch(e){if(e&&e.name==="AbortError")throw Error("Supabase did not respond within 15 seconds. Check your internet connection and try again.");throw Error("Could not contact Supabase: "+(e?.message||"Network error"));}
+    finally{window.clearTimeout(timeout);}
     const raw=await r.text();let d=null;try{d=raw?JSON.parse(raw):null}catch(_){}
     if(!r.ok)throw Error(d?.message||d?.details||d?.hint||("Request failed ("+r.status+")."));
     return d;
@@ -36,13 +40,13 @@
   }
   let loading=false;
   async function load(){
-    const root=$("crestPendingRegistrations");if(!root||loading)return;
+    const root=$("crestPendingRegistrations");if(!root)return;if(loading){notice("A request is already being checked. Please wait a moment.",false);return;}
     if(sessionStorage.getItem("crestAdminOK")!=="1"||!adminKey()){root.textContent="Sign in as administrator to review student requests.";return;}
     loading=true;
-    root.textContent="Loading student registration requests…";
+    root.textContent="Connecting to CREST student registrations…";notice("Checking pending student requests…");
     try{const rows=await rpc("admin_pending_student_registrations",{p_key:adminKey()});root.textContent="";
-      const list=Array.isArray(rows)?rows:[];if(!list.length){root.append(el("p","No student registration requests are waiting for approval."));return;}
-      const count=el("p",list.length+" student registration request"+(list.length===1?"":"s")+" awaiting review");count.style.cssText="margin:0 0 4px;color:var(--text-muted);font-size:12px";root.append(count);list.forEach(r=>root.append(cardFor(r)));
+      const list=Array.isArray(rows)?rows:[];if(!list.length){root.append(el("p","No student registration requests are waiting for approval."));notice("Student request list loaded. No pending requests were returned.");return;}
+      const count=el("p",list.length+" student registration request"+(list.length===1?"":"s")+" awaiting review");count.style.cssText="margin:0 0 4px;color:var(--text-muted);font-size:12px";root.append(count);list.forEach(r=>root.append(cardFor(r)));notice(list.length+" student request(s) loaded successfully.");
     }catch(e){root.textContent="Could not load student requests: "+e.message;notice("Student approval list could not be loaded: "+e.message,false);}
     finally{loading=false;}
   }
