@@ -80,3 +80,8 @@ body.locked #crestAdminSidebar,body.locked #crestAdminHero,body.locked #crestAdm
 #crestAccountManagement .cam-notice.bad{color:#dc2626}
 #crestAccountManagement [hidden]{display:none!important}
 @media(max-width:600px){#crestAccountManagement{padding:14px}#crestAccountManagement .cam-fields{grid-template-columns:1fr}#crestAccountManagement .cam-tabs button{flex:1;padding:10px 7px}}
+
+/* Live approval counters in the administrator navigation */
+#crestAdminSidebar .crest-nav-count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#ef4444;color:#fff;font:800 10px Poppins,sans-serif;font-variant-numeric:tabular-nums}
+#crestAdminSidebar .crest-nav-count[hidden]{display:none!important}
+@media(max-width:1100px){#crestAdminSidebar .crest-nav-count{position:absolute;margin:0;transform:translate(11px,-11px);min-width:17px;height:17px;padding:0 4px;font-size:9px}#crestAdminSidebar a{position:relative}}
