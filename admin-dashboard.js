@@ -12,20 +12,26 @@
   // Student and teacher records live in one dynamically-created account panel.
   if(key==='students'||key==='teachers')return $('crestAccountManagement');
   if(key==='resources'){const n=$('bookTitle');return n?n.closest('.admin-grid'):null;}
-  if(key==='teacherApprovals')return $('crestTeacherApprovalCentre');
+  if(key==='teacherApprovals')return $('crestTeacherClassRequests')||$('crestTeacherApprovalCentre');
   if(key==='studentApprovals')return $('crestStudentApprovals');
   if(key==='chat'){const n=$('adminChatMessagesLog');return n?n.closest('.catalog-section')||n:null;}
   return $(map[key]||key);
  }
  function go(key){
-  const node=targetFor(key);
-  if(!node)return;
+  const node=targetFor(key);if(!node)return;
   if(key==='students'||key==='teachers'){
-   const tab= document.querySelector('#crestAccountManagement [data-cam-tab="'+key+'"]');
-   if(tab)tab.click();
+   const tab=document.querySelector('#crestAccountManagement [data-cam-tab="'+key+'"]');if(tab)tab.click();
   }
-  node.scrollIntoView({behavior:'smooth',block:'start'});
+  const keep=new Set([$('adminGate'),$('crestAdminSidebar'),document.querySelector('body>header')]);
+  if(key==='top')[$('crestAdminHero'),$('crestAdminOverview'),$('crestAdminQuick')].forEach(x=>{if(x)keep.add(x);});
+  else{let page=node;while(page&&page.parentElement!==document.body)page=page.parentElement;if(page)keep.add(page);}
+  Array.from(document.body.children).forEach(child=>{
+   if(['SCRIPT','STYLE','LINK'].includes(child.tagName)||keep.has(child)||child.matches('.modal-bg,.record-modal,#quModal,#quickUploadBtn'))return;
+   child.hidden=true;
+  });
+  keep.forEach(child=>{if(child&&child!==$('adminGate'))child.hidden=false;});
   document.querySelectorAll('#crestAdminSidebar a').forEach(a=>a.classList.toggle('active',a.dataset.go===key));
+  node.scrollIntoView({behavior:'smooth',block:'start'});
  }
 
  function initAccountManagement(){
@@ -62,6 +68,20 @@
   $('camRefresh').addEventListener('click',load);$('camStudentSearch').addEventListener('input',drawStudents);$('camTeacherSearch').addEventListener('input',drawTeachers);
   load();
  }
+ function updateApprovalBadges(){
+  const studentHost=$('crestPendingRegistrations'),teacherHost=$('tcrRows');
+  const studentCount=studentHost?Array.from(studentHost.children).filter(n=>n.tagName!=='P'&&!/loading|no pending|no registration|could not load/i.test(n.textContent||'')).length:0;
+  const teacherCount=teacherHost?teacherHost.querySelectorAll('article').length:0;
+  [['studentApprovals',studentCount],['teacherApprovals',teacherCount]].forEach(([key,count])=>{
+   document.querySelectorAll('#crestAdminSidebar [data-go="'+key+'"] .crest-nav-count').forEach(b=>{b.textContent=String(count);b.hidden=count===0;});
+  });
+ }
+ function watchApprovalQueues(){
+  const watch=id=>{const node=$(id);if(node)new MutationObserver(updateApprovalBadges).observe(node,{childList:true,subtree:true,characterData:true});};
+  watch('crestPendingRegistrations');watch('tcrRows');
+  const start=()=>{watch('crestPendingRegistrations');watch('tcrRows');updateApprovalBadges();};
+  window.setTimeout(start,1200);window.setInterval(updateApprovalBadges,15000);
+ }
  function init(){
   if($('crestAdminSidebar'))return;
   const side=document.createElement('aside');side.id='crestAdminSidebar';
@@ -75,7 +95,6 @@
    '<a href="#timetable" data-go="timetable"><i class="fa-solid fa-calendar-days"></i><span>Timetable</span></a>'+
    '<a href="#resources" data-go="resources"><i class="fa-solid fa-folder-open"></i><span>Learning Resources</span></a>'+
    '<div class="nav-label">Academic control</div>'+
-   '<a href="#teacherApprovals" data-go="teacherApprovals"><i class="fa-solid fa-user-check"></i><span>Approval Centre</span></a>'+
    '<a href="#work" data-go="work"><i class="fa-solid fa-clipboard-list"></i><span>Assignments & Results</span></a>'+
    '<a href="#exams" data-go="exams"><i class="fa-solid fa-file-circle-check"></i><span>Examinations</span></a>'+
    '<a href="#voice" data-go="voice"><i class="fa-solid fa-microphone-lines"></i><span>Voice Lessons</span></a>'+
@@ -107,6 +126,7 @@
   const studentApprovals=$('crestStudentApprovals');
   if(studentApprovals)quick.insertAdjacentElement('afterend',studentApprovals);
   initAccountManagement();
+  watchApprovalQueues();
   $('crestAdminLogout').addEventListener('click',()=>{if(window.adminSignOut)window.adminSignOut();else{sessionStorage.removeItem('crestAdminOK');sessionStorage.removeItem('crestAdminKey');location.reload();}});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
