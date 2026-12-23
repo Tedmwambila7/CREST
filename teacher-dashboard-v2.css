@@ -40,3 +40,12 @@
 @media(max-width:820px){#teacherAnalytics .ta2-panels{grid-template-columns:1fr}}
 @media(max-width:620px){#teacherAnalytics .ta2-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#teacherAnalytics .ta2-request-grid{grid-template-columns:1fr}#teacherAnalytics .ta2-kpi strong{font-size:19px}}
 @media(max-width:360px){#teacherAnalytics .ta2-kpis{grid-template-columns:1fr 1fr;gap:8px}#teacherAnalytics .ta2-kpi{padding:12px}#teacherAnalytics .ta2-kpi strong{font-size:16px}}
+
+/* Dedicated teacher workspace navigation and isolated sections */
+#teacherWorkspaceNav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding:10px;border:1px solid #294664;border-radius:14px;background:#0b1b31;position:sticky;top:72px;z-index:8}
+#teacherWorkspaceNav button{border:1px solid #36516f;border-radius:10px;background:#102641;color:#c7d6e8;padding:10px 13px;font:700 11px Poppins,sans-serif;cursor:pointer}
+#teacherWorkspaceNav button:hover,#teacherWorkspaceNav button.active{background:linear-gradient(135deg,#0284c7,#38bdf8);border-color:transparent;color:#041322}
+#teacherDashboard [hidden]{display:none!important}
+#teacherClassRequests{margin:0 0 18px;background:#0b1b31;border:1px solid #294664;border-radius:17px;padding:19px}
+#teacherClassRequests>.ta2-panel{border:0;padding:0;background:transparent}
+@media(max-width:760px){#teacherWorkspaceNav{position:static;gap:6px}#teacherWorkspaceNav button{flex:1 1 calc(50% - 6px);padding:11px 8px}}
