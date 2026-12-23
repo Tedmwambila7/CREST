@@ -2728,57 +2728,105 @@
       if (assignmentRecordingTimer) clearInterval(assignmentRecordingTimer);
       assignmentRecordingTimer = null;
     }
-    function toggleAssignmentVoice(id) {
+    async function toggleAssignmentVoice(id) {
       const button = document.getElementById('ar-' + id);
       const status = document.getElementById('ars-' + id);
       const fileInput = document.getElementById('af-' + id);
       const targetId = 'afn-' + id;
       if (!button || !status || !fileInput) return;
+
+      // The same button starts and stops one recording at a time.
       if (assignmentRecorder && assignmentRecorder.state === 'recording') {
-        if (assignmentRecordingId !== id) { status.textContent = 'Finish the current voice recording first.'; return; }
+        if (assignmentRecordingId !== id) {
+          status.textContent = 'Finish the current voice recording first.';
+          return;
+        }
         button.disabled = true;
         clearAssignmentRecordingTimer();
-        status.textContent = 'Finishing recording and preparing upload...';
+        status.textContent = 'Finishing recording…';
         assignmentRecorder.stop();
         return;
       }
-      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-        status.textContent = 'Voice recording needs HTTPS and a supported browser. Please check microphone permission.';
+
+      if (!window.isSecureContext || !navigator.mediaDevices ||
+          typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+          typeof window.MediaRecorder !== 'function') {
+        status.textContent = 'This browser cannot record here. Open the CREST website directly in Chrome using its HTTPS address, then allow microphone access.';
         return;
       }
-      if ((fileInput.files || []).length >= 5) { status.textContent = 'You already have 5 attachments. Remove one before recording.'; return; }
-      navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
+      const existing = Array.from(fileInput.files || []);
+      if (existing.length >= 6 || existing.filter(f => f.type && f.type.startsWith('audio/')).length >= 1) {
+        status.textContent = 'You can attach up to 5 photos and 1 voice recording. Remove an existing audio file first.';
+        return;
+      }
+
+      button.disabled = true;
+      status.textContent = 'Requesting microphone permission…';
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
         assignmentRecordingStream = stream;
         assignmentRecordingId = id;
         assignmentAudioChunks = [];
-        const mime = ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+
+        // Pick a format supported by this exact browser; fall back to its default.
+        let mime = '';
+        for (const candidate of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']) {
+          try {
+            if (MediaRecorder.isTypeSupported(candidate)) { mime = candidate; break; }
+          } catch (_) {}
+        }
         assignmentRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-        assignmentRecorder.ondataavailable = event => { if (event.data && event.data.size) assignmentAudioChunks.push(event.data); };
-        assignmentRecorder.onerror = () => { status.textContent = 'Recording failed. Check your microphone and try again.'; };
-        assignmentRecorder.onstop = () => {
+        const recorder = assignmentRecorder;
+        recorder.ondataavailable = event => {
+          if (event.data && event.data.size) assignmentAudioChunks.push(event.data);
+        };
+        recorder.onerror = event => {
+          const detail = event && event.error && event.error.message;
+          status.textContent = 'The browser stopped the recording unexpectedly' + (detail ? ': ' + detail : '.') + ' Please try again.';
+        };
+        recorder.onstop = () => {
           clearAssignmentRecordingTimer();
-          const type = assignmentRecorder.mimeType || 'audio/webm';
-          const blob = new Blob(assignmentAudioChunks, { type });
-          assignmentRecordingStream?.getTracks().forEach(track => track.stop());
+          const blobType = recorder.mimeType || (assignmentAudioChunks[0] && assignmentAudioChunks[0].type) || 'audio/webm';
+          const blob = new Blob(assignmentAudioChunks, { type: blobType });
+          if (assignmentRecordingStream) assignmentRecordingStream.getTracks().forEach(track => track.stop());
           assignmentRecordingStream = null;
           assignmentRecordingId = null;
+          assignmentRecorder = null;
           button.disabled = false;
           button.innerHTML = '<i class="fas fa-microphone"></i> Record voice answer';
-          if (!blob.size) { status.textContent = 'No audio was captured. Please try again.'; return; }
-          if (blob.size > 25 * 1024 * 1024) { status.textContent = 'Recording is over 25 MB. Please record a shorter answer.'; return; }
-          const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
-          const audioFile = new File([blob], 'voice-answer-' + Date.now() + '.' + ext, { type });
-          const existing = Array.from(fileInput.files || []);
-          if (existing.length >= 6 || existing.some(f => f.type && f.type.startsWith('audio/'))) { status.textContent = 'Maximum reached: up to 5 photos and 1 voice recording.'; return; }
-          const transfer = new DataTransfer();
-          existing.concat([audioFile]).forEach(file => transfer.items.add(file));
-          fileInput.files = transfer.files;
-          updateAssignmentFileNames(fileInput, targetId);
-          status.textContent = 'Voice recording attached. It will upload when you submit the assignment.';
+
+          if (!blob.size) {
+            status.textContent = 'No audio was captured. Check microphone permission and try recording again.';
+            return;
+          }
+          if (blob.size > 25 * 1024 * 1024) {
+            status.textContent = 'Recording is over 25 MB. Please record a shorter answer.';
+            return;
+          }
+          const ext = blobType.includes('mp4') ? 'm4a' : blobType.includes('ogg') ? 'ogg' : 'webm';
+          const audioFile = new File([blob], 'voice-answer-' + Date.now() + '.' + ext, { type: blobType });
+          const currentFiles = Array.from(fileInput.files || []);
+          if (currentFiles.length >= 6 || currentFiles.some(f => f.type && f.type.startsWith('audio/'))) {
+            status.textContent = 'Maximum reached: up to 5 photos and 1 voice recording.';
+            return;
+          }
+          try {
+            const transfer = new DataTransfer();
+            currentFiles.concat([audioFile]).forEach(file => transfer.items.add(file));
+            fileInput.files = transfer.files;
+            updateAssignmentFileNames(fileInput, targetId);
+            status.textContent = 'Voice recording attached successfully. It will upload when you submit the assignment.';
+          } catch (attachError) {
+            status.textContent = 'Recording completed, but this browser could not attach the audio. Update Chrome and try again.';
+          }
         };
-        assignmentRecorder.start(1000);
-        assignmentRecordingStartedAt = Date.now();
+
+        recorder.start(500);
+        button.disabled = false;
         button.innerHTML = '<i class="fas fa-stop"></i> Stop recording';
+        assignmentRecordingStartedAt = Date.now();
         status.textContent = 'Recording… 00:00 / 05:00. Press Stop recording when finished.';
         clearAssignmentRecordingTimer();
         assignmentRecordingTimer = setInterval(() => {
@@ -2792,12 +2840,22 @@
             assignmentRecorder.stop();
           }
         }, 250);
-      }).catch(error => {
+      } catch (error) {
         clearAssignmentRecordingTimer();
-        assignmentRecordingStream?.getTracks().forEach(track => track.stop());
+        if (assignmentRecordingStream) assignmentRecordingStream.getTracks().forEach(track => track.stop());
         assignmentRecordingStream = null;
-        status.textContent = error.name === 'NotAllowedError' ? 'Microphone permission was denied. Allow microphone access in browser settings.' : (error.message || 'Could not start microphone.');
-      });
+        assignmentRecordingId = null;
+        assignmentRecorder = null;
+        button.disabled = false;
+        const reason = error && error.name;
+        status.textContent = reason === 'NotAllowedError' || reason === 'PermissionDeniedError'
+          ? 'Microphone access was blocked. In Chrome, open Site settings for CREST, set Microphone to Allow, then reload the page.'
+          : reason === 'NotFoundError'
+            ? 'No microphone was found on this device.'
+            : reason === 'NotReadableError'
+              ? 'The microphone is busy in another app. Close other apps using it and try again.'
+              : 'Could not start recording' + (error && error.message ? ': ' + error.message : '. Check Chrome microphone permission and try again.');
+      }
     }
 
     function addAssignmentCameraFile(cameraInput, fileInputId, targetId) {
