@@ -4,7 +4,7 @@
   const forms=["Form 1","Form 2","Form 3","Form 4"];
   // This file loads outside admin.html's private inline-script scope.
   const API_URL="https://otjybdiyoqnsynjbofuj.supabase.co";
-  const API_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJvdGp5YmRpeW9xbnN5bmpib2Z1aiIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzkyNDg5NTk4LCJleHAiOjIxMDgwNjU1OTh9.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc";
+  const API_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODk1OTgsImV4cCI6MjEwODA2NTU5OH0.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc";
   const adminKey=()=>sessionStorage.getItem("crestAdminKey")||"";
   async function rpc(name,args){
     const base=API_URL;
@@ -37,8 +37,8 @@
   let loading=false;
   async function load(){
     const root=$("crestPendingRegistrations");if(!root||loading)return;
-    loading=true;
     if(sessionStorage.getItem("crestAdminOK")!=="1"||!adminKey()){root.textContent="Sign in as administrator to review student requests.";return;}
+    loading=true;
     root.textContent="Loading student registration requests…";
     try{const rows=await rpc("admin_pending_student_registrations",{p_key:adminKey()});root.textContent="";
       const list=Array.isArray(rows)?rows:[];if(!list.length){root.append(el("p","No student registration requests are waiting for approval."));return;}
