@@ -70,8 +70,8 @@
    '<a href="#top" data-go="top" class="active"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>'+
    '<a href="#students" data-go="students"><i class="fa-solid fa-user-graduate"></i><span>Student Accounts</span></a>'+
    '<a href="#teachers" data-go="teachers"><i class="fa-solid fa-chalkboard-user"></i><span>Teacher Accounts</span></a>'+
-   '<a href="#studentApprovals" data-go="studentApprovals"><i class="fa-solid fa-user-check"></i><span>Student Approvals</span></a>'+
-   '<a href="#teacherApprovals" data-go="teacherApprovals"><i class="fa-solid fa-clipboard-check"></i><span>Teacher Approvals</span></a>'+
+   '<a href="#studentApprovals" data-go="studentApprovals"><i class="fa-solid fa-user-check"></i><span>Student Approvals</span><b class="crest-nav-count" hidden>0</b></a>'+
+   '<a href="#teacherApprovals" data-go="teacherApprovals"><i class="fa-solid fa-clipboard-check"></i><span>Teacher Approvals</span><b class="crest-nav-count" hidden>0</b></a>'+
    '<a href="#timetable" data-go="timetable"><i class="fa-solid fa-calendar-days"></i><span>Timetable</span></a>'+
    '<a href="#resources" data-go="resources"><i class="fa-solid fa-folder-open"></i><span>Learning Resources</span></a>'+
    '<div class="nav-label">Academic control</div>'+
