@@ -2,11 +2,13 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const forms=["Form 1","Form 2","Form 3","Form 4"];
+  // This file loads outside admin.html's private inline-script scope.
+  const API_URL="https://otjybdiyoqnsynjbofuj.supabase.co";
+  const API_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJvdGp5YmRpeW9xbnN5bmpib2Z1aiIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzkyNDg5NTk4LCJleHAiOjIxMDgwNjU1OTh9.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc";
   const adminKey=()=>sessionStorage.getItem("crestAdminKey")||"";
   async function rpc(name,args){
-    const base=typeof SUPABASE_URL==="string"?SUPABASE_URL:"https://otjybdiyoqnsynjbofuj.supabase.co";
-    const key=typeof SUPABASE_KEY==="string"?SUPABASE_KEY:"";
-    if(!key)throw Error("Supabase API key is unavailable on this page.");
+    const base=API_URL;
+    const key=API_KEY;
     const headers={"Content-Type":"application/json",apikey:key};
     if(key.startsWith("eyJ"))headers.Authorization="Bearer "+key;
     const r=await fetch(base.replace(/\\/+$/,"")+"/rest/v1/rpc/"+name,{method:"POST",headers,body:JSON.stringify(args||{})});
@@ -32,14 +34,17 @@
     reject.addEventListener("click",async()=>{if(!confirm("Reject the registration request from "+(r.name||"this student")+"?"))return;approve.disabled=reject.disabled=true;try{await rpc("admin_review_student_registration",{p_key:adminKey(),p_registration_id:r.id,p_action:"reject",p_form:null});notice("Registration request rejected.");await load();}catch(e){notice("Rejection failed: "+e.message,false);}finally{approve.disabled=reject.disabled=false;}});
     controls.append(form,approve,reject);card.append(top,details,controls);return card;
   }
+  let loading=false;
   async function load(){
-    const root=$("crestPendingRegistrations");if(!root)return;
+    const root=$("crestPendingRegistrations");if(!root||loading)return;
+    loading=true;
     if(sessionStorage.getItem("crestAdminOK")!=="1"||!adminKey()){root.textContent="Sign in as administrator to review student requests.";return;}
     root.textContent="Loading student registration requests…";
     try{const rows=await rpc("admin_pending_student_registrations",{p_key:adminKey()});root.textContent="";
       const list=Array.isArray(rows)?rows:[];if(!list.length){root.append(el("p","No student registration requests are waiting for approval."));return;}
       const count=el("p",list.length+" student registration request"+(list.length===1?"":"s")+" awaiting review");count.style.cssText="margin:0 0 4px;color:var(--text-muted);font-size:12px";root.append(count);list.forEach(r=>root.append(cardFor(r)));
-    }catch(e){root.textContent="Could not load student requests: "+e.message;notice("Check that the student-registration database migration has been run in Supabase. "+e.message,false);}
+    }catch(e){root.textContent="Could not load student requests: "+e.message;notice("Student approval list could not be loaded: "+e.message,false);}
+    finally{loading=false;}
   }
   function boot(){
     const root=$("crestPendingRegistrations");
@@ -49,6 +54,15 @@
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
   window.crestLoadPendingRegistrations=load;
+  // Admin signs in after this script has loaded. Load the queue as soon as the gate unlocks.
+  if(document.body){
+    const gateObserver=new MutationObserver(()=>{
+      if(!document.body.classList.contains("locked")&&sessionStorage.getItem("crestAdminOK")==="1"&&adminKey())load();
+    });
+    gateObserver.observe(document.body,{attributes:true,attributeFilter:["class"]});
+  }
+  // Refresh periodically while the admin console is visible.
+  window.setInterval(()=>{if(document.visibilityState==="visible"&&document.body&&!document.body.classList.contains("locked")&&sessionStorage.getItem("crestAdminOK")==="1")load();},30000);
   // The approval panel is already in admin.html. Do not observe every DOM
   // mutation: load() changes this panel and would otherwise trigger itself forever.
   // If another page inserts the panel later, wait only until its first appearance.
