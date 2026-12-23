@@ -51,6 +51,27 @@
       <div class="ta2-note">Earnings are estimates using CREST's current MK3-per-MB benchmark for approved teacher uploads. The administrator's payroll assessment and payment confirmation remain authoritative. No sample figures are shown.</div>
       <div id="ta2Error" class="ta2-message" role="status"></div>`;
     welcome.insertAdjacentElement("afterend",root);
+    const grid=document.querySelector("#teacherDashboard .grid");
+    const panels={};
+    if(grid){
+      panels.lessons=grid.querySelector("#lessonForm")?.closest(".panel");
+      panels.assignments=grid.querySelector("#assignmentForm")?.closest(".panel");
+      panels.timetable=grid.querySelector("#teacherTimetable")?.closest(".panel");
+      panels.inbox=grid.querySelector("#teacherInbox")?.closest(".panel");
+      panels.submissions=grid.querySelector("#teacherSubmissions")?.closest(".panel");
+    }
+    const requestPanel=root.querySelector("#ta2RequestForm")?.closest(".ta2-panel");
+    if(requestPanel){
+      const requestPage=document.createElement("section");requestPage.id="teacherClassRequests";requestPage.className="ta2-panel teacher-request-page";
+      requestPage.appendChild(requestPanel);root.insertAdjacentElement("afterend",requestPage);
+    }
+    const nav=document.createElement("nav");nav.id="teacherWorkspaceNav";nav.setAttribute("aria-label","Teacher dashboard sections");
+    nav.innerHTML=[["overview","Overview"],["lessons","Publish lessons"],["assignments","Assignments"],["timetable","Timetable"],["inbox","Student work"],["submissions","My submissions"],["requests","Class requests"]].map((x,i)=>'<button type="button" data-teacher-view="'+x[0]+'" class="'+(i===0?'active':'')+'">'+x[1]+'</button>').join("");
+    welcome.insertAdjacentElement("afterend",nav);
+    const views={overview:root,lessons:panels.lessons,assignments:panels.assignments,timetable:panels.timetable,inbox:panels.inbox,submissions:panels.submissions,requests:$("teacherClassRequests")};
+    const showView=(name)=>{Object.entries(views).forEach(([key,node])=>{if(node)node.hidden=key!==name;});nav.querySelectorAll("button").forEach(btn=>btn.classList.toggle("active",btn.dataset.teacherView===name));};
+    nav.addEventListener("click",event=>{const button=event.target.closest("[data-teacher-view]");if(button)showView(button.dataset.teacherView);});
+    showView("overview");
     $("ta2Refresh").addEventListener("click",refresh);
     $("ta2RequestForm").addEventListener("submit",submitRequests);
   }
