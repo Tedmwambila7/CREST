@@ -73,7 +73,12 @@
   const studentCount=studentHost?Array.from(studentHost.children).filter(n=>n.tagName!=='P'&&!/loading|no pending|no registration|could not load/i.test(n.textContent||'')).length:0;
   const teacherCount=teacherHost?teacherHost.querySelectorAll('article').length:0;
   [['studentApprovals',studentCount],['teacherApprovals',teacherCount]].forEach(([key,count])=>{
-   document.querySelectorAll('#crestAdminSidebar [data-go="'+key+'"] .crest-nav-count').forEach(b=>{b.textContent=String(count);b.hidden=count===0;});
+   document.querySelectorAll('#crestAdminSidebar [data-go="'+key+'"] .crest-nav-count').forEach(b=>{
+    b.textContent=String(count);
+    // Keep the teacher counter visible even when there are no pending requests.
+    b.hidden=(key==='studentApprovals'&&count===0);
+    b.setAttribute('aria-label',count+' pending '+(key==='teacherApprovals'?'teacher':'student')+' approval requests');
+   });
   });
  }
  function watchApprovalQueues(){
