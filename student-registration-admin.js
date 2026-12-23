@@ -41,9 +41,24 @@
       const count=el("p",list.length+" student registration request"+(list.length===1?"":"s")+" awaiting review");count.style.cssText="margin:0 0 4px;color:var(--text-muted);font-size:12px";root.append(count);list.forEach(r=>root.append(cardFor(r)));
     }catch(e){root.textContent="Could not load student requests: "+e.message;notice("Check that the student-registration database migration has been run in Supabase. "+e.message,false);}
   }
-  function boot(){if($("crestPendingRegistrations")&&sessionStorage.getItem("crestAdminOK")==="1")load();}
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+  function boot(){
+    const root=$("crestPendingRegistrations");
+    if(!root)return;
+    if(sessionStorage.getItem("crestAdminOK")==="1"&&adminKey()) load();
+    else root.textContent="Sign in as administrator to review student requests.";
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot();
   window.crestLoadPendingRegistrations=load;
-  let observerStarted=false;function observe(){if(observerStarted||!document.body)return;observerStarted=true;new MutationObserver(()=>{if($("crestPendingRegistrations")&&sessionStorage.getItem("crestAdminOK")==="1")load();}).observe(document.body,{childList:true,subtree:true});}
-  observe();
+  // The approval panel is already in admin.html. Do not observe every DOM
+  // mutation: load() changes this panel and would otherwise trigger itself forever.
+  // If another page inserts the panel later, wait only until its first appearance.
+  if(!$("crestPendingRegistrations")&&document.body){
+    const observer=new MutationObserver(()=>{
+      if($("crestPendingRegistrations")){
+        observer.disconnect();
+        boot();
+      }
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
+  }
 })();
