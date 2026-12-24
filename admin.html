@@ -2796,7 +2796,7 @@ const $=id=>document.getElementById(id),MAX=100*1024*1024;
  function hlsUrl(url){if(!url||!/^https:\/\/res\.cloudinary\.com\//i.test(url))return url;return url.replace('/video/upload/','/video/upload/sp_auto/').replace(/\.(mp4|mov|m4v|webm|avi|mkv)(?=\?|$)/i,'.m3u8');}
  function attachAdaptive(video){const original=video.dataset.originalSrc||'',hls=video.dataset.hlsSrc||'';if(!hls||hls===original){video.src=original;return;}if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=hls;return;}if(window.Hls&&Hls.isSupported()){const player=new Hls({enableWorker:true});player.loadSource(hls);player.attachMedia(video);player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal){player.destroy();video.src=original;video.load();}});video._crestHls=player;}else video.src=original;}
  async function uploadToCloudinary(file,onProgress){
-  const signResponse=await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-cloudinary-sign',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},body:JSON.stringify({role:'admin',action:'sign-video-upload',admin_key:adminKey()})});
+  const signResponse=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-cloudinary-sign',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},body:JSON.stringify({role:'admin',action:'sign-video-upload',admin_key:adminKey()})});
   const sign=await signResponse.json().catch(()=>({}));if(!signResponse.ok||!sign.signature)throw new Error(sign.error||'Could not prepare secure Cloudinary upload.');
   return await new Promise((resolve,reject)=>{const fd=new FormData();fd.append('file',file);fd.append('api_key',sign.api_key);fd.append('timestamp',String(sign.timestamp));fd.append('upload_preset',sign.upload_preset);fd.append('public_id',sign.public_id);fd.append('signature',sign.signature);const xhr=new XMLHttpRequest();xhr.open('POST','https://api.cloudinary.com/v1_1/'+encodeURIComponent(sign.cloud_name)+'/video/upload');xhr.upload.addEventListener('progress',e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total*100,0,e.loaded,e.total);});xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||'{}');}catch(_){}if(xhr.status>=200&&xhr.status<300&&data.secure_url)resolve(data);else reject(new Error(data.error?.message||'Cloudinary upload failed ('+xhr.status+').'));};xhr.onerror=()=>reject(new Error('Network error while uploading to Cloudinary.'));xhr.onabort=()=>reject(new Error('Cloudinary upload was cancelled.'));xhr.send(fd);});
  }
@@ -2852,15 +2852,24 @@ window.crestVideoDelete=async function(id){
 };
 window.crestVideoAdminComments=async function(){const host=$('vdAdminComments');if(!host)return;try{const rows=await rpc('crest_video_admin_comments',{p_key:adminKey()})||[];host.innerHTML=rows.length?rows.map(x=>'<article style="padding:11px;border:1px solid rgba(148,163,184,.2);border-radius:10px"><strong>'+esc(x.subject)+' — '+esc(x.topic)+' (Lesson '+Number(x.lesson_number)+')</strong><p style="margin:6px 0;color:#e2e8f0;white-space:pre-wrap">'+esc(x.comment)+'</p><small style="color:#94a3b8">Student: '+esc(x.student_phone)+' · '+new Date(x.created_at).toLocaleString()+'</small></article>').join(''):'<p style="color:var(--text-muted)">No video comments yet.</p>';}catch(e){host.textContent='Could not load comments: '+e.message;}};
 window.crestVideoAdminList=async function(){
- const box=$('vdAdminList');try{const rows=await rpc('crest_video_admin_list',{p_key:adminKey()})||[];
- if(!rows.length){box.innerHTML='<p>No video lessons yet.</p>';return;}
- box.innerHTML=rows.map(x=>'<article style="padding:12px;border:1px solid rgba(148,163,184,.25);border-radius:12px"><strong>'+esc(x.subject)+' — '+esc(x.topic)+' (Lesson '+Number(x.lesson_number)+')</strong><p>'+(x.published?'PUBLISHED':'DRAFT')+'</p><video controls playsinline preload="metadata" data-original-src="'+safeUrl(x.video_url)+'" data-hls-src="'+safeUrl(hlsUrl(x.video_url))+'" style="width:100%;max-width:560px;max-height:300px;background:#000;border-radius:9px"></video><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="add-part-btn" data-vd-publish="'+esc(x.id)+'">'+(x.published?'Unpublish':'Publish')+'</button><button type="button" class="mini-btn" style="padding:10px 14px;font-size:12px" data-vd-delete="'+esc(x.id)+'"><i class="fa-solid fa-trash"></i> Delete lesson</button></div></article>').join('');
-  box.querySelectorAll('video[data-hls-src]').forEach(attachAdaptive);border:1px solid rgba(148,163,184,.25);border-radius:12px"><strong>'+esc(x.subject)+' — '+esc(x.topic)+' (Lesson '+Number(x.lesson_number)+')</strong><p>'+(x.published?'PUBLISHED':'DRAFT')+'</p><video controls playsinline preload="metadata" src="'+safeUrl(x.video_url)+'" style="width:100%;max-width:560px;max-height:300px;background:#000;border-radius:9px"></video><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="add-part-btn" data-vd-publish="'+esc(x.id)+'">'+(x.published?'Unpublish':'Publish')+'</button><button type="button" class="mini-btn" style="padding:10px 14px;font-size:12px" data-vd-delete="'+esc(x.id)+'"><i class="fa-solid fa-trash"></i> Delete lesson</button></div></article>').join('');
- box.querySelectorAll('[data-vd-publish]').forEach(btn=>btn.addEventListener('click',async()=>{const x=rows.find(v=>String(v.id)===btn.getAttribute('data-vd-publish'));if(!x)return;btn.disabled=true;await window.crestVideoPublish(x.id,x.subject,x.topic,x.lesson_number,x.video_url,x.video_public_id,!x.published,x.video_storage_bucket,x.video_storage_path,x.video_file_name);btn.disabled=false;}));
- box.querySelectorAll('[data-vd-delete]').forEach(btn=>btn.addEventListener('click',async()=>{btn.disabled=true;await window.crestVideoDelete(btn.getAttribute('data-vd-delete'));btn.disabled=false;}));
- }catch(e){box.textContent='Could not load video lessons: '+e.message;}
-};
-document.addEventListener('DOMContentLoaded',()=>{if(sessionStorage.getItem('crestAdminOK')==='1'){window.crestVideoAdminList();window.crestVideoAdminComments();}});
+  const box=$('vdAdminList');
+  try{
+   const rows=await rpc('crest_video_admin_list',{p_key:adminKey()})||[];
+   if(!rows.length){box.innerHTML='<p>No video lessons yet.</p>';return;}
+   box.innerHTML=rows.map(x=>'<article style="padding:12px;border:1px solid rgba(148,163,184,.25);border-radius:12px"><strong>'+esc(x.subject)+' — '+esc(x.topic)+' (Lesson '+Number(x.lesson_number)+')</strong><p>'+(x.published?'PUBLISHED':'DRAFT')+'</p><video controls playsinline preload="metadata" data-original-src="'+safeUrl(x.video_url)+'" data-hls-src="'+safeUrl(hlsUrl(x.video_url))+'" style="width:100%;max-width:560px;max-height:300px;background:#000;border-radius:9px"></video><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="add-part-btn" data-vd-publish="'+esc(x.id)+'">'+(x.published?'Unpublish':'Publish')+'</button><button type="button" class="mini-btn" style="padding:10px 14px;font-size:12px" data-vd-delete="'+esc(x.id)+'"><i class="fa-solid fa-trash"></i> Delete lesson</button></div></article>').join('');
+   box.querySelectorAll('video[data-hls-src]').forEach(attachAdaptive);
+   box.querySelectorAll('[data-vd-publish]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const x=rows.find(v=>String(v.id)===btn.getAttribute('data-vd-publish'));if(!x)return;
+    btn.disabled=true;
+    await window.crestVideoPublish(x.id,x.subject,x.topic,x.lesson_number,x.video_url,x.video_public_id,!x.published,x.video_storage_bucket,x.video_storage_path,x.video_file_name);
+    btn.disabled=false;
+   }));
+   box.querySelectorAll('[data-vd-delete]').forEach(btn=>btn.addEventListener('click',async()=>{
+    btn.disabled=true;await window.crestVideoDelete(btn.getAttribute('data-vd-delete'));btn.disabled=false;
+   }));
+  }catch(e){box.textContent='Could not load video lessons: '+e.message;}
+ };
+ document.addEventListener('DOMContentLoaded',()=>{if(sessionStorage.getItem('crestAdminOK')==='1'){window.crestVideoAdminList();window.crestVideoAdminComments();}});
 })();
 </script>
 
