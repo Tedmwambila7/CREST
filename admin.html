@@ -2773,7 +2773,7 @@ document.addEventListener('DOMContentLoaded',()=>{if(sessionStorage.getItem('cre
 <button class="add-part-btn" type="button" id="vdStopBtn" disabled><i class="fa-solid fa-stop"></i> Stop recording</button>
 <button class="add-part-btn" type="button" id="vdChooseBtn">Choose video file</button>
 <input id="vdVideoFile" type="file" accept="video/*" style="display:none"></div>
-<div id="vdStatus" style="font-size:12px;color:var(--text-muted)">No video selected. Camera recording requires permission and HTTPS. Maximum upload size: 200 MB.</div>
+<div id="vdStatus" style="font-size:12px;color:var(--text-muted)">No video selected. Camera recording requires permission and HTTPS. Maximum upload size: 100 MB.</div>
 <video id="vdPreview" controls playsinline style="display:none;width:100%;max-width:720px;max-height:420px;background:#000;border-radius:12px;margin:10px 0"></video>
 <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
 <button class="add-part-btn" type="button" id="vdPublishBtn">Upload & publish</button>
@@ -2816,7 +2816,7 @@ async function save(published){
  const subject=$('vdSubject').value.trim(),topic=$('vdTopic').value.trim(),num=Number($('vdNumber').value);
  if(!subject||!topic||!Number.isInteger(num)||num<1){status('Enter subject, topic and lesson number.',false);return;}
  if(!blob){status('Record a video or choose a video file first.',false);return;}
- if(blob.size>95*1024*1024){status('Video must be 100 MB or smaller for secure storage.',false);return;}
+ if(blob.size>100*1024*1024){status('Video must be 100 MB or smaller for secure storage.',false);return;}
  status('Uploading video securely. Keep this page open until it finishes.',true);
  const progress=$('vdUploadProgress'),bar=$('vdUploadProgressBar'),pct=$('vdUploadProgressPct'),label=$('vdUploadProgressLabel'),speed=$('vdUploadProgressSpeed');
  progress.style.display='block';bar.style.width='0%';pct.textContent='0%';label.textContent=fileName||'Video lesson';speed.textContent='Starting secure upload…';
