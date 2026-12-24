@@ -2798,9 +2798,10 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
  function attachAdaptive(video){const original=video.dataset.originalSrc||'',hls=video.dataset.hlsSrc||'';if(!hls||hls===original){video.src=original;return;}if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=hls;return;}if(window.Hls&&Hls.isSupported()){const player=new Hls({enableWorker:true});player.loadSource(hls);player.attachMedia(video);player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal){player.destroy();video.src=original;video.load();}});video._crestHls=player;}else video.src=original;}
  async function uploadToSupabase(file,onProgress){
   if(!window.tus||!window.tus.Upload)throw new Error('Resumable upload library did not load. Refresh the page and try again.');
+  const contentType=(file.type||'video/mp4').split(';')[0].trim();
   const prepared=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-video-upload',{
    method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},
-   body:JSON.stringify({role:'admin',admin_key:adminKey(),file_name:file.name||'crest-video.mp4',content_type:file.type||'video/mp4',file_size:file.size})
+   body:JSON.stringify({role:'admin',admin_key:adminKey(),file_name:file.name||'crest-video.mp4',content_type:contentType,file_size:file.size})
   });
   const signed=await prepared.json().catch(()=>({}));
   if(!prepared.ok||!signed.token||!signed.path)throw new Error(signed.error||'Could not prepare secure video storage.');
@@ -2811,7 +2812,7 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
     headers:{apikey:SUPABASE_KEY,'x-signature':signed.token},
     uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
     retryDelays:[0,3000,5000,10000,20000],
-    metadata:{bucketName:signed.bucket,objectName:signed.path,contentType:file.type||'video/mp4',cacheControl:'3600'},
+    metadata:{bucketName:signed.bucket,objectName:signed.path,contentType:contentType,cacheControl:'3600'},
     onError:error=>reject(new Error('Resumable upload failed: '+(error?.message||error))),
     onProgress:(uploaded,total)=>{if(onProgress)onProgress(uploaded/total*100,0,uploaded,total);},
     onSuccess:()=>resolve({bucket:signed.bucket,path:signed.path})
