@@ -2916,14 +2916,22 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
      req.setHeader('apikey',SUPABASE_KEY);
      req.setHeader('x-signature',uploadSignature);
     },
-    uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
-    retryDelays:[0,3000,5000,10000,20000],
+    uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,
+    // Smaller TUS chunks are more reliable on mobile connections and constrained devices.
+    chunkSize:2*1024*1024,
+    retryDelays:[0,2000,5000,10000,20000,30000,45000],
     metadata:{bucketName:signed.bucket,objectName:signed.path,contentType:contentType,cacheControl:'3600'},
-    onError:error=>reject(new Error('Resumable upload failed: '+(error?.message||error))),
+    onError:error=>{
+     const response=error?.originalResponse;
+     const detail=response?(' HTTP '+response.getStatus()+' '+(response.getBody?.()||'')): (error?.message||'Unknown network error');
+     reject(new Error('Resumable upload failed: '+detail));
+    },
     onProgress:(uploaded,total)=>{if(onProgress)onProgress(uploaded/total*100,0,uploaded,total);},
     onSuccess:()=>resolve({bucket:signed.bucket,path:signed.path})
    });
-   upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start();}).catch(reject);
+   // Each attempt receives a fresh signed path/token. Never resume a stale TUS URL
+   // created with a previous signed token; start a clean upload for this object.
+   upload.start();
   });
  }
  function status(s,ok){$('vdAdminStatus').textContent=s;$('vdAdminStatus').style.color=ok?'#10b981':'#fb7185';}
