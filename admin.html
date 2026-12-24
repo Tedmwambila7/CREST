@@ -1947,7 +1947,7 @@
             const extension = (f.file.name.match(/\.[^.]+$/) || [''])[0];
             const finalName = /\.[^.]+$/.test(chosenName) ? chosenName : chosenName + extension;
             const uploadFile = new File([f.file], finalName, { type: f.file.type, lastModified: f.file.lastModified });
-            const fd = new FormData(); fd.append('file', uploadFile, finalName); fd.append('upload_preset', CLOUDINARY_PRESET);
+            const fd = new FormData(); fd.append('file', uploadFile, finalName); fd.append('upload_preset', CLOUDINARY_PRESET); fd.append('public_id', finalName.replace(/\\.[^.]+$/, ''));
             const r = await fetch(CLOUDINARY_URL, { method: 'POST', body: fd });
             if (!r.ok) throw new Error('upload failed (' + r.status + ')');
             const data = await r.json();
