@@ -2709,6 +2709,8 @@
             '<textarea id="an-' + a.id + '" placeholder="Optional note or written answer..." rows="2" style="margin-top:10px;padding:10px;font-size:12px;resize:none;"></textarea>' +
             '<button id="ab-' + a.id + '" onclick="submitAssignment(\'' + a.id + '\')" style="width:100%;margin-top:12px;padding:12px;background:linear-gradient(135deg,#10b981,#059669);border:none;border-radius:10px;color:#fff;font-weight:700;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;"><i class="fas fa-paper-plane"></i> Transmit Assignment</button></div>';
         }
+        let exerciseOpened=false;
+        card.addEventListener('click',()=>{if(exerciseOpened||!me.token)return;exerciseOpened=true;rpc('crest_student_track_exercise',{p_token:me.token,p_assignment_id:a.id,p_title:a.title}).catch(e=>console.warn('Exercise activity tracking unavailable',e));});
         card.innerHTML = html; grid.appendChild(card);
       });
 
