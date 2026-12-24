@@ -1943,12 +1943,12 @@
       const skip = /^(\\.|thumbs\\.db$|desktop\\.ini$)/i, rejected = [];
       Array.from(input.files || []).forEach(f => {
         if (skip.test(f.name)) return;
-        if (f.size > 100 * 1024 * 1024) { rejected.push(f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)'); return; }
+        if (f.type.startsWith('video/') && f.size > 100 * 1024 * 1024) { rejected.push(f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)'); return; }
         if (!quFiles.some(x => x.file.name === f.name && x.file.size === f.size && (x.file.webkitRelativePath || '') === (f.webkitRelativePath || ''))) quFiles.push({ file: f, fileName: f.name, done: false });
       });
       input.value = ''; quRender();
-      if (rejected.length) quStatus('These files exceed the 100 MB limit and were not added: ' + rejected.join(', '), '#f59e0b');
-      else if (quFiles.length) quStatus('Files ready. Maximum file size: 100 MB each.', '#38bdf8');
+      if (rejected.length) quStatus('These videos exceed the 100 MB limit and were not added: ' + rejected.join(', '), '#f59e0b');
+      else if (quFiles.length) quStatus('Files ready. Maximum video size: 100 MB each.', '#38bdf8');
     }
     function quRename(index, value) {
       if (!quFiles[index] || quFiles[index].done) return;
