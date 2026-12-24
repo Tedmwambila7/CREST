@@ -1843,6 +1843,16 @@
       <input type="file" id="quFolderInput" webkitdirectory directory multiple style="display:none;" onchange="quAdd(this)" />
       <div id="quList"></div>
       <div id="quStatus"></div>
+      <div id="quProgress" style="display:none;margin:12px 0;padding:12px;border:1px solid rgba(56,189,248,.25);border-radius:12px;background:#08132f;">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px;">
+          <span id="quProgressName" style="font-size:12px;color:#e2e8f0;overflow-wrap:anywhere;">Preparing upload...</span>
+          <strong id="quProgressPercent" style="font-size:14px;color:#38bdf8;white-space:nowrap;">0%</strong>
+        </div>
+        <div style="height:11px;background:#1e293b;border-radius:999px;overflow:hidden;">
+          <div id="quProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#22c55e);border-radius:999px;transition:width .15s ease;"></div>
+        </div>
+        <div id="quProgressSpeed" style="font-size:11px;color:#94a3b8;margin-top:7px;">Waiting to upload...</div>
+      </div>
       <div class="qu-actions">
         <button type="button" onclick="quClear()" id="quClearBtn">Clear</button>
         <button type="button" id="quGo" onclick="quUpload()"><i class="fa-solid fa-upload"></i> Upload</button>
@@ -1893,6 +1903,42 @@
     function quClose() { if (quBusy && !confirm('An upload is still running. Close anyway?')) return; document.getElementById('quModal').style.display = 'none'; document.body.style.overflow = ''; }
     function quClear() { if (quBusy) return; quFiles = []; quRender(); quStatus(''); }
     function quStatus(msg, color) { const el = document.getElementById('quStatus'); el.style.display = msg ? 'block' : 'none'; el.style.color = color || '#94a3b8'; el.textContent = msg; }
+    function quSetProgress(name, percent, speedText, visible) {
+      const wrap = document.getElementById('quProgress');
+      if (!wrap) return;
+      wrap.style.display = visible ? 'block' : 'none';
+      if (!visible) return;
+      const p = Math.max(0, Math.min(100, Number(percent) || 0));
+      document.getElementById('quProgressName').textContent = name || 'Uploading...';
+      document.getElementById('quProgressPercent').textContent = Math.round(p) + '%';
+      document.getElementById('quProgressBar').style.width = p + '%';
+      document.getElementById('quProgressSpeed').textContent = speedText || 'Uploading...';
+    }
+    function quUploadFileWithProgress(file, fileName, onProgress) {
+      return new Promise((resolve, reject) => {
+        const fd = new FormData();
+        fd.append('file', file, fileName);
+        fd.append('upload_preset', CLOUDINARY_PRESET);
+        fd.append('public_id', fileName.replace(/\\.[^.]+$/, ''));
+        const xhr = new XMLHttpRequest();
+        const started = Date.now();
+        xhr.open('POST', CLOUDINARY_URL, true);
+        xhr.upload.onprogress = event => {
+          if (!event.lengthComputable) return;
+          const elapsed = Math.max(0.1, (Date.now() - started) / 1000);
+          const speed = (event.loaded / 1048576 / elapsed).toFixed(2);
+          onProgress(event.loaded / event.total * 100, speed + ' MB/s • ' + (event.loaded / 1048576).toFixed(1) + ' / ' + (event.total / 1048576).toFixed(1) + ' MB');
+        };
+        xhr.onload = () => {
+          if (xhr.status < 200 || xhr.status >= 300) return reject(new Error('upload failed (' + xhr.status + ')'));
+          try { resolve(JSON.parse(xhr.responseText)); }
+          catch (e) { reject(new Error('Invalid upload response')); }
+        };
+        xhr.onerror = () => reject(new Error('Network error during upload'));
+        xhr.onabort = () => reject(new Error('Upload cancelled'));
+        xhr.send(fd);
+      });
+    }
     function quAdd(input) {
       const skip = /^(\.|thumbs\.db$|desktop\.ini$)/i;
       Array.from(input.files || []).forEach(f => {
@@ -1947,10 +1993,11 @@
             const extension = (f.file.name.match(/\.[^.]+$/) || [''])[0];
             const finalName = /\.[^.]+$/.test(chosenName) ? chosenName : chosenName + extension;
             const uploadFile = new File([f.file], finalName, { type: f.file.type, lastModified: f.file.lastModified });
-            const fd = new FormData(); fd.append('file', uploadFile, finalName); fd.append('upload_preset', CLOUDINARY_PRESET); fd.append('public_id', finalName.replace(/\\.[^.]+$/, ''));
-            const r = await fetch(CLOUDINARY_URL, { method: 'POST', body: fd });
-            if (!r.ok) throw new Error('upload failed (' + r.status + ')');
-            const data = await r.json();
+            quSetProgress(finalName, 0, 'Starting upload...', true);
+            const data = await quUploadFileWithProgress(uploadFile, finalName, (percent, speed) => {
+              quSetProgress(finalName, percent, speed, true);
+            });
+            quSetProgress(finalName, 100, 'Upload complete • saving to your library...', true);
             pending.push({ title: finalName.replace(/\\.[^/.]+$/, ''), fileName: finalName, level: level, className: className, subject: f.subject, type: type, syllabus: 'National', description: 'Quick upload', link: data.secure_url, timestamp: new Date().toISOString() });
             f.done = true;
             if (pending.length >= 5) await flush();
@@ -1959,6 +2006,7 @@
         await flush();
       } catch (e) { failed.push('Saving to the library failed: ' + e.message); }
       quBusy = false; document.getElementById('quGo').disabled = false;
+      quSetProgress('', 0, '', false);
       quFiles = quFiles.filter(f => !f.done); quRender();
       let msg = saved ? '✅ ' + saved + ' file' + (saved === 1 ? '' : 's') + ' added to ' + className + ' › ' + document.getElementById('quType').selectedOptions[0].textContent + '.' : '⚠️ Nothing was added.';
       if (noSubject) msg += '\n⚠️ ' + noSubject + ' file' + (noSubject === 1 ? '' : 's') + ' not uploaded: no subject found in the name. Pick a subject above and press Upload again.';
