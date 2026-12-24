@@ -2805,11 +2805,22 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
   });
   const signed=await prepared.json().catch(()=>({}));
   if(!prepared.ok||!signed.token||!signed.path)throw new Error(signed.error||'Could not prepare secure video storage.');
+  // A signed TUS upload token must be a compact JWS (three base64url segments).
+  // Validate it before starting the upload so a malformed response is not sent to Storage.
+  const uploadSignature=String(signed.token).trim();
+  if(!/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(uploadSignature)){
+   throw new Error('Supabase returned a malformed signed upload token. Please refresh and try again.');
+  }
   const endpoint='https://otjybdiyoqnsynjbofuj.storage.supabase.co/storage/v1/upload/resumable';
   return await new Promise((resolve,reject)=>{
    const upload=new tus.Upload(file,{
     endpoint,
-    headers:{apikey:SUPABASE_KEY,'x-signature':signed.token},
+    headers:{apikey:SUPABASE_KEY,'x-signature':uploadSignature},
+    // Explicitly attach the signed token to every TUS request, including the initial POST.
+    onBeforeRequest:req=>{
+     req.setHeader('apikey',SUPABASE_KEY);
+     req.setHeader('x-signature',uploadSignature);
+    },
     uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
     retryDelays:[0,3000,5000,10000,20000],
     metadata:{bucketName:signed.bucket,objectName:signed.path,contentType:contentType,cacheControl:'3600'},
