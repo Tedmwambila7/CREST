@@ -2808,7 +2808,7 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
   // A signed TUS upload token must be a compact JWS (three base64url segments).
   // Validate it before starting the upload so a malformed response is not sent to Storage.
   const uploadSignature=String(signed.token).trim();
-  if(!/^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/.test(uploadSignature)){
+  if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(uploadSignature)){
    throw new Error('Supabase returned a malformed signed upload token. Please refresh and try again.');
   }
   const endpoint='https://otjybdiyoqnsynjbofuj.storage.supabase.co/storage/v1/upload/resumable';
