@@ -3614,6 +3614,41 @@ async function crestStudentPrivateUrl(bucket,path){
  const data=await response.json().catch(()=>({}));if(!response.ok||!data.signedUrl)throw new Error(data.error||'Could not open this lesson file.');return data.signedUrl;
 }
 let lessons=[],busy=false;const el=id=>document.getElementById(id);
+function videoHlsUrl(url){
+ if(!url||!/^https:\/\/res\.cloudinary\.com\//i.test(url))return url;
+ if(/\.m3u8(\?|$)/i.test(url))return url;
+ return url.replace('/video/upload/','/video/upload/sp_auto/').replace(/\.(mp4|mov|m4v|webm|avi|mkv)(?=\?|$)/i,'.m3u8');
+}
+function attachAdaptive(video){
+ const fallback=video.dataset.fallbackSrc||'';
+ const hls=video.dataset.hlsSrc||'';
+ const useFallback=()=>{
+  if(video.dataset.crestFallbackUsed==='1')return;
+  video.dataset.crestFallbackUsed='1';
+  if(video._crestHls){try{video._crestHls.destroy();}catch(e){}video._crestHls=null;}
+  if(fallback){video.src=fallback;video.load();}
+ };
+ video.addEventListener('error',()=>{if(video.dataset.crestUsingHls==='1')useFallback();});
+ if(!hls||hls===fallback){if(fallback)video.src=fallback;return;}
+ if(video.canPlayType('application/vnd.apple.mpegurl')){
+  video.dataset.crestUsingHls='1';
+  video.src=hls;
+  return;
+ }
+ if(window.Hls&&Hls.isSupported()){
+  const player=new Hls({enableWorker:true});
+  video._crestHls=player;
+  video.dataset.crestUsingHls='1';
+  player.loadSource(hls);
+  player.attachMedia(video);
+  player.on(Hls.Events.ERROR,(_,data)=>{
+   if(data.fatal)useFallback();
+  });
+ }else if(fallback){
+  video.src=fallback;
+ }
+}
+
 function badge(){const n=lessons.filter(x=>!x.played).length,b=el('videoLessonCountBadge'),t=el('videoLessonsUnreadText');if(b){b.textContent=n;b.style.display=n?'inline-flex':'none';}if(t)t.textContent=n?n+' video lesson(s) not watched yet':'You are all caught up.';}
 window.crestVideoStudentLoad=async function(){
  if(!studentSession||!studentSession.token||busy)return;busy=true;
