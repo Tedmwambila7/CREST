@@ -3376,7 +3376,7 @@
       try { const c = JSON.parse(localStorage.getItem('crestCatalogCache') || 'null'); if (c) rebuildResources(c); else if (externalItems().length || YT_ALL.length) rebuildResources([]); } catch (e) {}
       setupYouTubeLink();
       applySession();
-      if (studentSession) { validateSession(); loadCatalog(); loadWork(); syncGoogleContent(); }
+      if (studentSession) { startActivityPings(); validateSession(); loadCatalog(); loadWork(); syncGoogleContent(); }
       setInterval(() => { if (document.visibilityState === 'visible' && studentSession) syncGoogleContent(); }, 600000);
       setInterval(() => { if (document.visibilityState === 'visible' && studentSession) loadCatalog(); }, 120000);
     })();
