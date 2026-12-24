@@ -1944,8 +1944,8 @@
           try {
             const chosenName = String(f.fileName || f.file.name).trim();
             if (!chosenName || /[\\/\\\\]/.test(chosenName)) throw new Error('enter a valid file name without folder separators');
-            const extension = (f.file.name.match(/\\.[^.]+$/) || [''])[0];
-            const finalName = /\\.[^.]+$/.test(chosenName) ? chosenName : chosenName + extension;
+            const extension = (f.file.name.match(/\.[^.]+$/) || [''])[0];
+            const finalName = /\.[^.]+$/.test(chosenName) ? chosenName : chosenName + extension;
             const uploadFile = new File([f.file], finalName, { type: f.file.type, lastModified: f.file.lastModified });
             const fd = new FormData(); fd.append('file', uploadFile, finalName); fd.append('upload_preset', CLOUDINARY_PRESET);
             const r = await fetch(CLOUDINARY_URL, { method: 'POST', body: fd });
