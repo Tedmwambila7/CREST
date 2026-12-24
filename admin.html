@@ -2796,9 +2796,51 @@ const $=id=>document.getElementById(id),MAX=100*1024*1024;
  function hlsUrl(url){if(!url||!/^https:\/\/res\.cloudinary\.com\//i.test(url))return url;return url.replace('/video/upload/','/video/upload/sp_auto/').replace(/\.(mp4|mov|m4v|webm|avi|mkv)(?=\?|$)/i,'.m3u8');}
  function attachAdaptive(video){const original=video.dataset.originalSrc||'',hls=video.dataset.hlsSrc||'';if(!hls||hls===original){video.src=original;return;}if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=hls;return;}if(window.Hls&&Hls.isSupported()){const player=new Hls({enableWorker:true});player.loadSource(hls);player.attachMedia(video);player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal){player.destroy();video.src=original;video.load();}});video._crestHls=player;}else video.src=original;}
  async function uploadToCloudinary(file,onProgress){
-  const signResponse=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-cloudinary-sign',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},body:JSON.stringify({role:'admin',action:'sign-video-upload',admin_key:adminKey()})});
+  // Small videos use one request; larger videos use resumable Cloudinary chunks.
+  const signResponse=await fetch(SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-cloudinary-sign',{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPABASE_KEY},body:JSON.stringify({role:'admin',action:'sign-video-upload',admin_key:adminKey()})});
   const sign=await signResponse.json().catch(()=>({}));if(!signResponse.ok||!sign.signature)throw new Error(sign.error||'Could not prepare secure Cloudinary upload.');
-  return await new Promise((resolve,reject)=>{const fd=new FormData();fd.append('file',file);fd.append('api_key',sign.api_key);fd.append('timestamp',String(sign.timestamp));fd.append('upload_preset',sign.upload_preset);fd.append('public_id',sign.public_id);fd.append('signature',sign.signature);const xhr=new XMLHttpRequest();xhr.open('POST','https://api.cloudinary.com/v1_1/'+encodeURIComponent(sign.cloud_name)+'/video/upload');xhr.upload.addEventListener('progress',e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total*100,0,e.loaded,e.total);});xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||'{}');}catch(_){}if(xhr.status>=200&&xhr.status<300&&data.secure_url)resolve(data);else reject(new Error(data.error?.message||'Cloudinary upload failed ('+xhr.status+').'));};xhr.onerror=()=>reject(new Error('Network error while uploading to Cloudinary.'));xhr.onabort=()=>reject(new Error('Cloudinary upload was cancelled.'));xhr.send(fd);});
+  const endpoint='https://api.cloudinary.com/v1_1/'+encodeURIComponent(sign.cloud_name)+'/video/upload';
+  const params=()=>{const fd=new FormData();fd.append('api_key',sign.api_key);fd.append('timestamp',String(sign.timestamp));fd.append('upload_preset',sign.upload_preset);fd.append('public_id',sign.public_id);fd.append('signature',sign.signature);return fd;};
+  const started=Date.now(),total=file.size;
+  const report=(loaded)=>{if(onProgress){const elapsed=Math.max(.5,(Date.now()-started)/1000);onProgress(loaded/total*100,loaded/1048576/elapsed,loaded,total);}};
+  const sendPart=(part,start,end,uploadId,chunked)=>{
+   return new Promise((resolve,reject)=>{
+    const fd=params();fd.append('file',part,file.name||'crest-video');
+    const xhr=new XMLHttpRequest();xhr.open('POST',endpoint);xhr.timeout=120000;
+    if(chunked){xhr.setRequestHeader('X-Unique-Upload-Id',uploadId);xhr.setRequestHeader('Content-Range','bytes '+start+'-'+end+'/'+total);}
+    xhr.upload.onprogress=e=>{if(e.lengthComputable)report(start+Math.min(e.loaded,part.size));};
+    xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||'{}');}catch(_){}if(xhr.status>=200&&xhr.status<300){resolve(data);return;}const err=new Error(data.error?.message||'Cloudinary upload failed ('+xhr.status+').');err.retryable=xhr.status===408||xhr.status===420||xhr.status===429||xhr.status>=500;reject(err);};
+    xhr.onerror=()=>{const e=new Error('Network interruption during Cloudinary upload.');e.retryable=true;reject(e);};
+    xhr.ontimeout=()=>{const e=new Error('Upload request timed out.');e.retryable=true;reject(e);};
+    xhr.onabort=()=>reject(new Error('Cloudinary upload was cancelled.'));
+    xhr.send(fd);
+   });
+  };
+  const withRetry=async(part,start,end,id,chunked)=>{
+   let last;
+   for(let attempt=0;attempt<4;attempt++){
+    try{return await sendPart(part,start,end,id,chunked);}
+    catch(e){last=e;if(e.retryable===false||attempt===3)throw e;await new Promise(r=>setTimeout(r,700*Math.pow(2,attempt)));}
+   }
+   throw last||new Error('Upload failed.');
+  };
+  if(total<=8*1024*1024){
+   const data=await withRetry(file,0,total-1,'',false);
+   if(!data.secure_url)throw new Error(data.error?.message||'Cloudinary did not return a completed video.');
+   report(total);return data;
+  }
+  const CHUNK_SIZE=8*1024*1024;
+  const uploadId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('crest-'+Date.now()+'-'+Math.random().toString(36).slice(2));
+  let finalData=null;
+  for(let start=0;start<total;start+=CHUNK_SIZE){
+   const end=Math.min(start+CHUNK_SIZE,total)-1;
+   const part=file.slice(start,end+1);
+   const data=await withRetry(part,start,end,uploadId,true);
+   if(end===total-1)finalData=data;
+   if(onProgress)report(end+1);
+  }
+  if(!finalData||!finalData.secure_url)throw new Error(finalData?.error?.message||'Cloudinary did not confirm the completed video upload.');
+  return finalData;
  }
 function status(s,ok){$('vdAdminStatus').textContent=s;$('vdAdminStatus').style.color=ok?'#10b981':'#fb7185';}
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
