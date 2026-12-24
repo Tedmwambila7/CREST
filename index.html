@@ -3699,7 +3699,6 @@ function draw(){
   const track=(event)=>rpc('crest_student_track_video',{p_token:studentSession.token,p_lesson_id:v.dataset.videoLesson,p_event:event,p_position:Math.floor(v.currentTime||0)}).catch(e=>console.warn('Activity tracking unavailable',e));
   const mark=async()=>{if(marked)return;marked=true;try{if(!v._crestCompletionSent){v._crestCompletionSent=true;await track('video_completed');}const x=lessons.find(z=>z.id===v.dataset.videoLesson);if(x)x.played=true;badge();const tag=v.closest('article').querySelector('b');if(tag){tag.textContent='WATCHED';tag.style.color='#94a3b8';}}catch(e){console.warn(e);}};
   v.addEventListener('play',()=>{if(!startedThisPlay){startedThisPlay=true;track('video_started');}});
-  v.addEventListener('pause',()=>{startedThisPlay=false;});
   v.addEventListener('ended',()=>{mark();startedThisPlay=false;});
   v.addEventListener('timeupdate',()=>{if(!progressSent&&v.currentTime>=30){progressSent=true;track('video_progress');}if(v.duration>0&&v.currentTime/v.duration>=.85)mark();});
  });
