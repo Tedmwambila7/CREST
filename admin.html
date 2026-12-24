@@ -2796,6 +2796,61 @@ let blob=null,fileName='',rec=null,stream=null,chunks=[];
 const $=id=>document.getElementById(id),MAX=150*1024*1024;
  function hlsUrl(url){if(!url||!/^https:\/\/res\.cloudinary\.com\//i.test(url))return url;return url.replace('/video/upload/','/video/upload/sp_auto/').replace(/\.(mp4|mov|m4v|webm|avi|mkv)(?=\?|$)/i,'.m3u8');}
  function attachAdaptive(video){const original=video.dataset.originalSrc||'',hls=video.dataset.hlsSrc||'';if(!hls||hls===original){video.src=original;return;}if(video.canPlayType('application/vnd.apple.mpegurl')){video.src=hls;return;}if(window.Hls&&Hls.isSupported()){const player=new Hls({enableWorker:true});player.loadSource(hls);player.attachMedia(video);player.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal){player.destroy();video.src=original;video.load();}});video._crestHls=player;}else video.src=original;}
+ async function getVideoDuration(file){
+  return await new Promise((resolve,reject)=>{
+   const video=document.createElement('video'),url=URL.createObjectURL(file);
+   video.preload='metadata';
+   video.onloadedmetadata=()=>{const duration=video.duration;URL.revokeObjectURL(url);if(Number.isFinite(duration)&&duration>0)resolve(duration);else reject(new Error('Could not read video duration.'));};
+   video.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Could not read this video. Try MP4 or WEBM.'));};
+   video.src=url;
+  });
+ }
+ async function compressVideoIfNeeded(file){
+  const LIMIT=100*1024*1024,TARGET=94*1024*1024;
+  if(file.size<=LIMIT)return file;
+  if(file.size>MAX)throw new Error('Video exceeds the 150 MB original-file limit.');
+  const progress=$('vdUploadProgress'),bar=$('vdUploadProgressBar'),pct=$('vdUploadProgressPct'),label=$('vdUploadProgressLabel'),speed=$('vdUploadProgressSpeed');
+  if(progress)progress.style.display='block';
+  if(label)label.textContent='Preparing automatic compression…';
+  if(pct)pct.textContent='0%';if(bar)bar.style.width='0%';
+  if(speed)speed.textContent='Videos over 100 MB are compressed on this device before upload.';
+  status('Video is over 100 MB. Preparing automatic compression…',true);
+  const duration=await getVideoDuration(file);
+  const [{FFmpeg},{toBlobURL,fetchFile}]=await Promise.all([
+   import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
+   import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js')
+  ]);
+  const ffmpeg=new FFmpeg(),coreBase='https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd';
+  try{
+   status('Loading video compressor. Keep this page open…',true);
+   await ffmpeg.load({coreURL:await toBlobURL(coreBase+'/ffmpeg-core.js','text/javascript'),wasmURL:await toBlobURL(coreBase+'/ffmpeg-core.wasm','application/wasm')});
+   ffmpeg.on('progress',({progress})=>{
+    const p=Math.max(0,Math.min(100,Math.round((progress||0)*100)));
+    if(label)label.textContent='Compressing video…';if(pct)pct.textContent=p+'%';if(bar)bar.style.width=p+'%';
+    if(speed)speed.textContent='Compressing locally before upload. Keep this page open.';
+   });
+   const ext=(file.name.split('.').pop()||'mp4').replace(/[^a-z0-9]/gi,'').toLowerCase();
+   const input='crest-input.'+ext,output='crest-compressed.mp4';
+   await ffmpeg.writeFile(input,await fetchFile(file));
+   const totalRate=Math.floor(TARGET*8/duration),audioRate=64000;
+   let videoRate=Math.max(160000,totalRate-audioRate);
+   let dimensions=videoRate>=1300000?'1280:720':videoRate>=650000?'854:480':'640:360';
+   const encode=async(rate,size)=>ffmpeg.exec(['-y','-i',input,'-vf','scale='+size+':force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-preset','ultrafast','-b:v',String(rate),'-maxrate',String(Math.floor(rate*1.12)),'-bufsize',String(rate*2),'-c:a','aac','-b:a',String(audioRate),'-ac','2','-movflags','+faststart',output]);
+   await encode(videoRate,dimensions);
+   let data=await ffmpeg.readFile(output);
+   if(data.byteLength>LIMIT){
+    try{await ffmpeg.deleteFile(output);}catch(_){}
+    videoRate=Math.max(120000,Math.floor(videoRate*.78));dimensions=videoRate>=850000?'854:480':'640:360';
+    await encode(videoRate,dimensions);data=await ffmpeg.readFile(output);
+   }
+   if(data.byteLength>LIMIT)throw new Error('This video cannot be reduced below 100 MB at a reasonable playback quality. Please shorten it.');
+   const compressed=new File([data],(file.name.replace(/\.[^.]+$/,'')||'crest-video')+'-compressed.mp4',{type:'video/mp4',lastModified:Date.now()});
+   try{await ffmpeg.deleteFile(input);}catch(_){}try{await ffmpeg.deleteFile(output);}catch(_){}
+   status('Compression complete: '+(file.size/1048576).toFixed(1)+' MB → '+(compressed.size/1048576).toFixed(1)+' MB. Uploading…',true);
+   return compressed;
+  }catch(error){throw new Error('Automatic compression failed: '+(error?.message||error)+'. Your original video is unchanged.');}
+  finally{try{ffmpeg.terminate();}catch(_){}}
+ }
  async function uploadToSupabase(file,onProgress){
   if(!window.tus||!window.tus.Upload)throw new Error('Resumable upload library did not load. Refresh the page and try again.');
   const contentType=(file.type||'video/mp4').split(';')[0].trim();
@@ -2860,12 +2915,12 @@ async function save(published){
  const progress=$('vdUploadProgress'),bar=$('vdUploadProgressBar'),pct=$('vdUploadProgressPct'),label=$('vdUploadProgressLabel'),speed=$('vdUploadProgressSpeed');
  progress.style.display='block';bar.style.width='0%';pct.textContent='0%';label.textContent=fileName||'Video lesson';speed.textContent='Starting secure upload…';
  try{
- const uploadFile=new File([blob],fileName||'crest-video.webm',{type:blob.type||'video/webm'});
+ let uploadFile=new File([blob],fileName||'crest-video.webm',{type:blob.type||'video/webm'});\n uploadFile=await compressVideoIfNeeded(uploadFile);
  const storageData=await uploadToSupabase(uploadFile,(percent,mbps,loaded,total)=>{
   const n=Math.max(0,Math.min(100,percent));bar.style.width=n+'%';pct.textContent=Math.round(n)+'%';
   speed.textContent=(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB uploaded';
  });
- const lesson={id:'video-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),subject,topic,lesson_number:num,video_url:'',video_public_id:null,video_storage_bucket:storageData.bucket,video_storage_path:storageData.path,video_file_name:fileName||'crest-video.webm',published};
+ const lesson={id:'video-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),subject,topic,lesson_number:num,video_url:'',video_public_id:null,video_storage_bucket:storageData.bucket,video_storage_path:storageData.path,video_file_name:uploadFile.name||fileName||'crest-video.webm',published};
  await rpc('crest_video_admin_save',{p_key:adminKey(),p_lesson:lesson});
  blob=null;fileName='';$('vdVideoFile').value='';clearPreview();$('vdStatus').textContent='No video selected.';
  bar.style.width='100%';pct.textContent='100%';speed.textContent='Upload complete • saving lesson details…';status(published?'Video lesson uploaded and published.':'Video lesson uploaded as a draft.',true);await window.crestVideoAdminList();progress.style.display='none';
