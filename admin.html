@@ -1940,12 +1940,15 @@
       });
     }
     function quAdd(input) {
-      const skip = /^(\.|thumbs\.db$|desktop\.ini$)/i;
+      const skip = /^(\\.|thumbs\\.db$|desktop\\.ini$)/i, rejected = [];
       Array.from(input.files || []).forEach(f => {
         if (skip.test(f.name)) return;
+        if (f.size > 100 * 1024 * 1024) { rejected.push(f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)'); return; }
         if (!quFiles.some(x => x.file.name === f.name && x.file.size === f.size && (x.file.webkitRelativePath || '') === (f.webkitRelativePath || ''))) quFiles.push({ file: f, fileName: f.name, done: false });
       });
       input.value = ''; quRender();
+      if (rejected.length) quStatus('These files exceed the 100 MB limit and were not added: ' + rejected.join(', '), '#f59e0b');
+      else if (quFiles.length) quStatus('Files ready. Maximum file size: 100 MB each.', '#38bdf8');
     }
     function quRename(index, value) {
       if (!quFiles[index] || quFiles[index].done) return;
@@ -2637,10 +2640,18 @@ let blob=null,fileName='',rec=null,stream=null,chunks=[],recordTimer=null,starte
 const MAX_MS=60*60*1000;
 const $=id=>document.getElementById(id);
 const cloud='https://api.cloudinary.com/v1_1/dfrnpdnld/auto/upload',preset='taydayo';
-window.crestAdminStorageUpload=async function(file,bucket){
+window.crestAdminStorageUpload=async function(file,bucket,onProgress){
  const fd=new FormData();fd.append('role','admin');fd.append('admin_key',adminKey());fd.append('action','upload');fd.append('bucket',bucket);fd.append('file',file,file.name||'upload');
- const r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY},body:fd});
- const d=await r.json().catch(()=>({}));if(!r.ok||!d.path)throw new Error(d.error||'Secure upload failed ('+r.status+').');return d;
+ return await new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest(),started=Date.now();
+  xhr.open('POST',SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',true);
+  xhr.setRequestHeader('apikey',SUPABASE_KEY);
+  xhr.upload.onprogress=e=>{if(e.lengthComputable&&typeof onProgress==='function'){const seconds=Math.max(.1,(Date.now()-started)/1000);onProgress(e.loaded/e.total*100,(e.loaded/1048576/seconds).toFixed(2),e.loaded,e.total);}};
+  xhr.onload=()=>{let d={};try{d=JSON.parse(xhr.responseText||'{}');}catch(e){}if(xhr.status<200||xhr.status>=300||!d.path)return reject(new Error(d.error||'Secure upload failed ('+xhr.status+').'));if(typeof onProgress==='function')onProgress(100,'',file.size,file.size);resolve(d);};
+  xhr.onerror=()=>reject(new Error('Network error during secure upload.'));
+  xhr.onabort=()=>reject(new Error('Upload was cancelled.'));
+  xhr.send(fd);
+ });
 };
 window.crestAdminStorageUrl=async function(bucket,path){
  const r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({role:'admin',admin_key:adminKey(),action:'signed-url',bucket,path})});
@@ -2768,17 +2779,23 @@ document.addEventListener('DOMContentLoaded',()=>{if(sessionStorage.getItem('cre
 <button class="add-part-btn" type="button" id="vdPublishBtn">Upload & publish</button>
 <button class="add-part-btn" type="button" id="vdDraftBtn">Upload as draft</button>
 <button class="add-part-btn" type="button" id="vdRefreshBtn">Refresh video lessons</button></div>
-<div id="vdAdminStatus" style="font-size:12px"></div><div id="vdAdminList" style="display:grid;gap:10px;margin-top:16px"></div>
+<div id="vdAdminStatus" style="font-size:12px"></div>
+<div id="vdUploadProgress" style="display:none;margin:10px 0 16px;padding:12px;border:1px solid rgba(56,189,248,.25);border-radius:12px;background:#08132f">
+ <div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:8px"><strong id="vdUploadProgressLabel" style="font-size:12px;color:#e2e8f0">Uploading video…</strong><strong id="vdUploadProgressPct" style="font-size:14px;color:#38bdf8">0%</strong></div>
+ <div style="height:11px;background:#1e293b;border-radius:999px;overflow:hidden"><div id="vdUploadProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#22c55e);transition:width .15s;border-radius:999px"></div></div>
+ <small id="vdUploadProgressSpeed" style="display:block;color:#94a3b8;margin-top:7px">Preparing secure upload…</small>
+</div>
+<div id="vdAdminList" style="display:grid;gap:10px;margin-top:16px"></div>
 <div style="margin-top:24px;padding-top:18px;border-top:1px solid rgba(148,163,184,.2)"><h4 style="color:#c4b5fd;margin-bottom:10px"><i class="fa-solid fa-comments"></i> Student Video Comments & Questions</h4><div id="vdAdminComments" style="display:grid;gap:9px">Loading comments…</div></div>
 </section>
 <script>
 (function(){
 let blob=null,fileName='',rec=null,stream=null,chunks=[];
-const $=id=>document.getElementById(id),preset='taydayo',cloud='https://api.cloudinary.com/v1_1/dfrnpdnld/video/upload',MAX=95*1024*1024;
+const $=id=>document.getElementById(id),preset='taydayo',cloud='https://api.cloudinary.com/v1_1/dfrnpdnld/video/upload',MAX=100*1024*1024;
 function status(s,ok){$('vdAdminStatus').textContent=s;$('vdAdminStatus').style.color=ok?'#10b981':'#fb7185';}
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
 function clearPreview(){const p=$('vdPreview');if(p.src&&p.src.startsWith('blob:'))URL.revokeObjectURL(p.src);p.pause();p.removeAttribute('src');p.srcObject=null;p.style.display='none';}
-function chooseFile(f){if(!f)return;if(!f.type.startsWith('video/')){status('Choose a video file.',false);return;}if(f.size>MAX){status('Video is larger than 200 MB. Choose a smaller or compressed file.',false);return;}blob=f;fileName=f.name;clearPreview();$('vdPreview').src=URL.createObjectURL(f);$('vdPreview').style.display='block';$('vdStatus').textContent='Selected '+f.name+' ('+(f.size/1048576).toFixed(1)+' MB).';}
+function chooseFile(f){if(!f)return;if(!f.type.startsWith('video/')){status('Choose a video file.',false);return;}if(f.size>MAX){status('Video exceeds the 100 MB limit. Choose a smaller or compressed file.',false);return;}blob=f;fileName=f.name;clearPreview();$('vdPreview').src=URL.createObjectURL(f);$('vdPreview').style.display='block';$('vdStatus').textContent='Selected '+f.name+' ('+(f.size/1048576).toFixed(1)+' MB).';}
 $('vdChooseBtn').addEventListener('click',()=>$('vdVideoFile').click());
 $('vdVideoFile').addEventListener('change',e=>chooseFile(e.target.files&&e.target.files[0]));
 $('vdRecordBtn').addEventListener('click',async()=>{
@@ -2790,7 +2807,7 @@ $('vdRecordBtn').addEventListener('click',async()=>{
  const types=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'],mt=types.find(t=>MediaRecorder.isTypeSupported(t))||'';
  rec=mt?new MediaRecorder(stream,{mimeType:mt}):new MediaRecorder(stream);chunks=[];blob=null;
  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
- rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});fileName='crest-video-'+Date.now()+'.'+(blob.type.includes('mp4')?'mp4':'webm');stopStream();preview.srcObject=null;clearPreview();preview.src=URL.createObjectURL(blob);preview.style.display='block';$('vdStatus').textContent='Recording ready ('+(blob.size/1048576).toFixed(1)+' MB). Preview it, then upload.';$('vdRecordBtn').disabled=false;$('vdStopBtn').disabled=true;if(blob.size>MAX)status('Recording exceeds 200 MB. Record a shorter lesson or compress the video.',false);};
+ rec.onstop=()=>{blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});fileName='crest-video-'+Date.now()+'.'+(blob.type.includes('mp4')?'mp4':'webm');stopStream();preview.srcObject=null;clearPreview();preview.src=URL.createObjectURL(blob);preview.style.display='block';$('vdStatus').textContent='Recording ready ('+(blob.size/1048576).toFixed(1)+' MB). Preview it, then upload.';$('vdRecordBtn').disabled=false;$('vdStopBtn').disabled=true;if(blob.size>MAX)status('Recording exceeds 100 MB. Record a shorter lesson or compress the video.',false);};
  rec.start(1000);$('vdRecordBtn').disabled=true;$('vdStopBtn').disabled=false;$('vdStatus').textContent='Recording video… Keep this page open.';
  }catch(e){stopStream();status('Camera/microphone unavailable: '+e.message,false);}
 });
@@ -2799,15 +2816,21 @@ async function save(published){
  const subject=$('vdSubject').value.trim(),topic=$('vdTopic').value.trim(),num=Number($('vdNumber').value);
  if(!subject||!topic||!Number.isInteger(num)||num<1){status('Enter subject, topic and lesson number.',false);return;}
  if(!blob){status('Record a video or choose a video file first.',false);return;}
- if(blob.size>95*1024*1024){status('Video must be 95 MB or smaller for secure storage.',false);return;}
- status('Uploading video… This may take a while. Keep this page open.',true);
+ if(blob.size>95*1024*1024){status('Video must be 100 MB or smaller for secure storage.',false);return;}
+ status('Uploading video securely. Keep this page open until it finishes.',true);
+ const progress=$('vdUploadProgress'),bar=$('vdUploadProgressBar'),pct=$('vdUploadProgressPct'),label=$('vdUploadProgressLabel'),speed=$('vdUploadProgressSpeed');
+ progress.style.display='block';bar.style.width='0%';pct.textContent='0%';label.textContent=fileName||'Video lesson';speed.textContent='Starting secure upload…';
  try{
- const stored=await window.crestAdminStorageUpload(new File([blob],fileName||'crest-video.webm',{type:blob.type||'video/webm'}),'crest-lesson-media');
+ const uploadFile=new File([blob],fileName||'crest-video.webm',{type:blob.type||'video/webm'});
+ const stored=await window.crestAdminStorageUpload(uploadFile,'crest-lesson-media',(percent,mbps,loaded,total)=>{
+  const n=Math.max(0,Math.min(100,percent));bar.style.width=n+'%';pct.textContent=Math.round(n)+'%';
+  speed.textContent=(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB'+(mbps?' • '+mbps+' MB/s':'');
+ });
   const lesson={id:'video-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),subject,topic,lesson_number:num,video_url:'',video_storage_bucket:stored.bucket,video_storage_path:stored.path,video_file_name:fileName||'crest-video.webm',published};
  await rpc('crest_video_admin_save',{p_key:adminKey(),p_lesson:lesson});
  blob=null;fileName='';$('vdVideoFile').value='';clearPreview();$('vdStatus').textContent='No video selected.';
- status(published?'Video lesson uploaded and published.':'Video lesson uploaded as a draft.',true);await window.crestVideoAdminList();
- }catch(e){status('Could not save video: '+e.message,false);}
+ bar.style.width='100%';pct.textContent='100%';speed.textContent='Upload complete • saving lesson details…';status(published?'Video lesson uploaded and published.':'Video lesson uploaded as a draft.',true);await window.crestVideoAdminList();progress.style.display='none';
+ }catch(e){status('Could not save video: '+e.message,false);progress.style.display='none';}
 }
 $('vdPublishBtn').addEventListener('click',()=>save(true));$('vdDraftBtn').addEventListener('click',()=>save(false));$('vdRefreshBtn').addEventListener('click',()=>window.crestVideoAdminList());
 window.crestVideoPublish=async function(id,subject,topic,num,url,publicId,published,storageBucket,storagePath,fileName){
