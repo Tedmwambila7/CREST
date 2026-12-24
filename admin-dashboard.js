@@ -6,7 +6,7 @@
   const map={
    exams:'crestExamSubmissions', timetable:'crestTimetableAdmin', work:'workSection',
    teacherApprovals:'crestTeacherApprovalCentre', studentApprovals:'crestStudentApprovals', chat:'adminChatMessagesLog',
-   voice:'crestVoiceLessonAdmin', video:'crestVideoLessonAdmin'
+   voice:'crestVoiceLessonAdmin', video:'crestVideoLessonAdmin', monitor:'crestStudentMonitor'
   };
   if(key==='top')return $('crestAdminHero')||document.querySelector('body>header');
   // Student and teacher records live in one dynamically-created account panel.
@@ -45,6 +45,7 @@
   const URL='https://otjybdiyoqnsynjbofuj.supabase.co';
   const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODk1OTgsImV4cCI6MjEwODA2NTU5OH0.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc';
   const adminKey=()=>sessionStorage.getItem('crestAdminKey')||'';
+  window.crestAdminMonitorRpc=async(name,args)=>rpc(name,args);
   const rpc=async(name,args)=>{const res=await fetch(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});const raw=await res.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch(e){}if(!res.ok)throw new Error(data&&(data.message||data.details)||'Request failed ('+res.status+').');return data;};
   let students=[],teachers=[];
   const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -67,6 +68,27 @@
   wrap.querySelectorAll('[data-cam-tab]').forEach(btn=>btn.addEventListener('click',()=>{wrap.querySelectorAll('[data-cam-tab]').forEach(b=>b.classList.toggle('active',b===btn));$('camStudents').hidden=btn.dataset.camTab!=='students';$('camTeachers').hidden=btn.dataset.camTab!=='teachers';}));
   $('camRefresh').addEventListener('click',load);$('camStudentSearch').addEventListener('input',drawStudents);$('camTeacherSearch').addEventListener('input',drawTeachers);
   load();
+ }
+ function initStudentMonitor(){
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const fmt=v=>v?new Date(v).toLocaleString():'Never';
+  let data=null,tab='students';
+  const render=()=>{
+   if(!data)return;const s=data.summary||{};
+   $('crestMonitorStats').innerHTML=[['Students',s.students,'fa-user-graduate'],['Active recently',s.online,'fa-signal'],['Logins today',s.logins_today,'fa-right-to-bracket'],['Video plays',s.video_views,'fa-circle-play'],['Videos completed',s.video_completions,'fa-circle-check'],['Exercises submitted',s.exercise_submissions,'fa-file-arrow-up'],['Exam attempts',s.exam_attempts,'fa-clipboard-check']].map(x=>'<article><i class="fa-solid '+x[2]+'"></i><strong>'+Number(x[1]||0)+'</strong><span>'+x[0]+'</span></article>').join('');
+   const q=$('crestMonitorSearch').value.toLowerCase(),today=$('crestMonitorWindow').value==='today',since=today?new Date().setHours(0,0,0,0):0;
+   const students=(data.students||[]).filter(x=>(x.name+' '+x.phone+' '+x.class_name).toLowerCase().includes(q)&&(!today||(x.last_login&&new Date(x.last_login).getTime()>=since)));
+   $('crestMonitorStudents').innerHTML=students.length?'<div class="crest-monitor-table-wrap"><table><thead><tr><th>Student</th><th>Class</th><th>Logins</th><th>Last login</th><th>Last active</th><th>Video plays</th><th>Completed</th><th>Exercises submitted</th><th>Exam attempts</th></tr></thead><tbody>'+students.map(x=>'<tr><td><b>'+esc(x.name)+'</b><small>'+esc(x.phone)+'</small></td><td>'+esc(x.class_name||'—')+'</td><td>'+Number(x.login_count||0)+'</td><td>'+esc(fmt(x.last_login))+'</td><td>'+esc(fmt(x.last_seen))+'</td><td>'+Number(x.video_views||0)+'</td><td>'+Number(x.videos_completed||0)+'</td><td>'+Number(x.exercises_submitted||0)+'</td><td>'+Number(x.exam_attempts||0)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="crest-monitor-empty">No matching students found.</p>';
+   const videos=(data.videos||[]).filter(x=>(x.title+' '+x.subject).toLowerCase().includes(q));
+   $('crestMonitorVideos').innerHTML=videos.length?'<div class="crest-monitor-table-wrap"><table><thead><tr><th>Lesson</th><th>Views</th><th>Unique students</th><th>Completed</th></tr></thead><tbody>'+videos.map(x=>'<tr><td>'+esc(x.title)+'</td><td>'+Number(x.views||0)+'</td><td>'+Number(x.unique_students||0)+'</td><td>'+Number(x.completions||0)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="crest-monitor-empty">No video activity recorded.</p>';
+   const events=(data.recent||[]).filter(x=>(x.student_name+' '+x.student_phone+' '+x.event_type+' '+(x.item_title||'')).toLowerCase().includes(q)&&(!today||new Date(x.created_at).getTime()>=since));
+   $('crestMonitorRecent').innerHTML=events.length?'<div class="crest-monitor-table-wrap"><table><thead><tr><th>Student</th><th>Activity</th><th>Lesson / item</th><th>Time</th></tr></thead><tbody>'+events.map(x=>'<tr><td>'+esc(x.student_name||x.student_phone)+'</td><td>'+esc((x.event_type||'').replace(/_/g,' '))+'</td><td>'+esc(x.item_title||'—')+'</td><td>'+esc(fmt(x.created_at))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="crest-monitor-empty">No matching activity.</p>';
+   $('crestMonitorUpdated').textContent='Updated '+new Date().toLocaleTimeString();
+  };
+  const load=async()=>{const b=$('crestMonitorRefresh');b.disabled=true;try{data=await window.crestAdminMonitorRpc('admin_student_monitor',{p_key:sessionStorage.getItem('crestAdminKey')||''});render();}catch(e){$('crestMonitorStats').textContent='Unable to load monitor: '+e.message;}finally{b.disabled=false;}};
+  $('crestMonitorRefresh').addEventListener('click',load);$('crestMonitorSearch').addEventListener('input',render);$('crestMonitorWindow').addEventListener('change',render);
+  document.querySelectorAll('[data-monitor-tab]').forEach(b=>b.addEventListener('click',()=>{tab=b.dataset.monitorTab;document.querySelectorAll('[data-monitor-tab]').forEach(x=>x.classList.toggle('active',x===b));['students','videos','recent'].forEach(k=>$('crestMonitor'+k[0].toUpperCase()+k.slice(1)).hidden=k!==tab);}));
+  load();window.setInterval(()=>{if(!document.hidden&&!$('crestStudentMonitor').hidden)load();},30000);
  }
  function updateApprovalBadges(){
   const studentHost=$('crestPendingRegistrations'),teacherHost=$('tcrRows');
@@ -104,6 +126,7 @@
    '<a href="#exams" data-go="exams"><i class="fa-solid fa-file-circle-check"></i><span>Examinations</span></a>'+
    '<a href="#voice" data-go="voice"><i class="fa-solid fa-microphone-lines"></i><span>Voice Lessons</span></a>'+
    '<a href="#video" data-go="video"><i class="fa-solid fa-video"></i><span>Video Lessons</span></a>'+
+   '<a href="#monitor" data-go="monitor"><i class="fa-solid fa-chart-line"></i><span>Monitor</span></a>'+
    '<a href="#chat" data-go="chat"><i class="fa-solid fa-comments"></i><span>Messages</span></a>'+
    '<div class="nav-label">Account</div>'+
    '<button type="button" id="crestAdminLogout"><i class="fa-solid fa-right-from-bracket"></i><span>Sign out</span></button>'+
@@ -126,11 +149,15 @@
    '<a href="#timetable" data-go="timetable"><i class="fa-solid fa-calendar-plus"></i>Set Timetable</a>'+
    '<a href="#exams" data-go="exams"><i class="fa-solid fa-file-circle-check"></i>Examination Centre</a></div>';
   overview.insertAdjacentElement('afterend',quick);
+  const monitor=document.createElement('section');monitor.id='crestStudentMonitor';monitor.className='crest-monitor';
+  monitor.innerHTML='<div class="crest-monitor-head"><div><h2><i class="fa-solid fa-chart-line"></i> Student Activity Monitor</h2><p>Track sign-ins, video engagement and recorded academic activity.</p></div><button type="button" id="crestMonitorRefresh">Refresh</button></div><div class="crest-monitor-stats" id="crestMonitorStats">Loading monitor…</div><div class="crest-monitor-tabs"><button type="button" class="active" data-monitor-tab="students">Students</button><button type="button" data-monitor-tab="videos">Video lessons</button><button type="button" data-monitor-tab="recent">Recent activity</button></div><div class="crest-monitor-toolbar"><input id="crestMonitorSearch" type="search" placeholder="Search student or lesson"><select id="crestMonitorWindow"><option value="all">All activity</option><option value="today">Today</option></select><small id="crestMonitorUpdated"></small></div><div id="crestMonitorStudents" class="crest-monitor-content">Loading…</div><div id="crestMonitorVideos" class="crest-monitor-content" hidden></div><div id="crestMonitorRecent" class="crest-monitor-content" hidden></div>';
+  quick.insertAdjacentElement('afterend',monitor);
   document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();go(a.dataset.go)}));
   // Bring the existing student approval queue into the first admin screen.
   const studentApprovals=$('crestStudentApprovals');
   if(studentApprovals)quick.insertAdjacentElement('afterend',studentApprovals);
   initAccountManagement();
+  initStudentMonitor();
   watchApprovalQueues();
   $('crestAdminLogout').addEventListener('click',()=>{if(window.adminSignOut)window.adminSignOut();else{sessionStorage.removeItem('crestAdminOK');sessionStorage.removeItem('crestAdminKey');location.reload();}});
  }
