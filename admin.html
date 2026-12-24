@@ -2807,7 +2807,7 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
   if(pct)pct.textContent='0%';if(bar)bar.style.width='0%';
   status('Video is over 100 MB. Compressing it on this device before upload…',true);
   const video=document.createElement('video'),url=URL.createObjectURL(file);
-  video.preload='auto';video.playsInline=true;video.volume=0;
+  video.preload='auto';video.playsInline=true;video.volume=1;
   video.src=url;
   const metadata=new Promise((resolve,reject)=>{
    video.onloadedmetadata=()=>resolve();
@@ -2815,6 +2815,7 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
   });
   // Start playback from the upload-button gesture so mobile browsers permit local processing.
   const playAttempt=video.play();
+  let audioContext=null;
   try{
    await metadata;
    const duration=video.duration;
@@ -2829,7 +2830,17 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
    const sourceStream=video.captureStream?video.captureStream():video.mozCaptureStream?.();
    if(!sourceStream)throw new Error('This browser cannot capture video for compression.');
    const canvasStream=canvas.captureStream(24);
-   const audioTracks=sourceStream.getAudioTracks();
+   let audioTracks=sourceStream.getAudioTracks();
+   if(window.AudioContext){
+    try{
+     audioContext=new AudioContext();
+     const audioSource=audioContext.createMediaElementSource(video);
+     const audioDestination=audioContext.createMediaStreamDestination();
+     audioSource.connect(audioDestination);
+     await audioContext.resume();
+     audioTracks=audioDestination.stream.getAudioTracks();
+    }catch(audioError){console.warn('CREST audio routing fallback',audioError);}
+   }
    const outputStream=new MediaStream([...canvasStream.getVideoTracks(),...audioTracks]);
    const totalRate=Math.floor(TARGET*8/duration);
    const audioRate=64000;
@@ -2860,13 +2871,13 @@ const $=id=>document.getElementById(id),MAX=150*1024*1024;
     if(!video.ended&&recorder.state==='recording')drawId=requestAnimationFrame(draw);
    };
    recorder.start(1000);
-   await playAttempt;
-   draw();
    const stopTimer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop();},Math.ceil(duration*1000)+30000);
    video.onended=()=>{clearTimeout(stopTimer);if(recorder.state==='recording')recorder.stop();};
+   await playAttempt;
+   draw();
    const compressedBlob=await result;
    cancelAnimationFrame(drawId);
-   outputStream.getTracks().forEach(t=>t.stop());sourceStream.getTracks().forEach(t=>t.stop());canvasStream.getTracks().forEach(t=>t.stop());
+   outputStream.getTracks().forEach(t=>t.stop());sourceStream.getTracks().forEach(t=>t.stop());canvasStream.getTracks().forEach(t=>t.stop());if(audioContext)await audioContext.close().catch(()=>{});
    const ext=mimeType.includes('webm')?'webm':'mp4';
    const compressed=new File([compressedBlob],(file.name.replace(/\.[^.]+$/,'')||'crest-video')+'-compressed.'+ext,{type:mimeType,lastModified:Date.now()});
    if(label)label.textContent='Compression complete';
