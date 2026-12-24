@@ -2915,7 +2915,8 @@ async function save(published){
  const progress=$('vdUploadProgress'),bar=$('vdUploadProgressBar'),pct=$('vdUploadProgressPct'),label=$('vdUploadProgressLabel'),speed=$('vdUploadProgressSpeed');
  progress.style.display='block';bar.style.width='0%';pct.textContent='0%';label.textContent=fileName||'Video lesson';speed.textContent='Starting secure upload…';
  try{
- let uploadFile=new File([blob],fileName||'crest-video.webm',{type:blob.type||'video/webm'});\n uploadFile=await compressVideoIfNeeded(uploadFile);
+ let uploadFile=new File([blob],fileName||'crest-video.webm',{type:blob.type||'video/webm'});
+ uploadFile=await compressVideoIfNeeded(uploadFile);
  const storageData=await uploadToSupabase(uploadFile,(percent,mbps,loaded,total)=>{
   const n=Math.max(0,Math.min(100,percent));bar.style.width=n+'%';pct.textContent=Math.round(n)+'%';
   speed.textContent=(loaded/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB uploaded';
