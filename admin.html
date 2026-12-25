@@ -574,6 +574,26 @@
     const SUPABASE_URL = "https://otjybdiyoqnsynjbofuj.supabase.co";      // e.g. https://abcdxyz.supabase.co
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im90anliZGl5b3Fuc3luamJvZnVqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0ODk1OTgsImV4cCI6MjEwODA2NTU5OH0.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc"; // the anon / publishable key
 
+    // Retry only safe, read-only startup checks when the browser briefly loses its network.
+    async function rpcWithNetworkRetry(fn, args, maxAttempts) {
+      const attempts = Math.max(1, Math.min(3, Number(maxAttempts) || 3));
+      let lastError = null;
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+          return await rpc(fn, args);
+        } catch (err) {
+          lastError = err;
+          const message = String(err && err.message || err || '');
+          const retryable = /failed to fetch|networkerror|network error|network request failed|load failed|request failed \((?:502|503|504|520)\)/i.test(message);
+          if (!retryable || attempt === attempts - 1) break;
+          await new Promise(resolve => setTimeout(resolve, 600 * Math.pow(2, attempt)));
+        }
+      }
+      throw new Error('Could not connect to the CREST cloud service while checking admin access. ' +
+        String(lastError && lastError.message || 'Network error') +
+        '. Please check the internet connection and press Retry.');
+    }
+
     async function rpc(fn, args) {
       if (/PASTE_YOUR/.test(SUPABASE_URL + SUPABASE_KEY)) throw new Error('Supabase is not connected yet: paste your project URL and anon key at the top of this script.');
       const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_KEY };
@@ -1802,7 +1822,7 @@
       document.getElementById('workSubject').innerHTML = allSubjectsForWork().map(x => `<option>${esc(x)}</option>`).join('');
       if (!retry) { toggleWorkKind(); }
       try {
-        if (!(await rpc('admin_check', { p_key: adminKey() }))) { adminSignOut(); return; }
+        if (!(await rpcWithNetworkRetry('admin_check', { p_key: adminKey() }, 3))) { adminSignOut(); return; }
         cloudReady = true; CLOUD_ERR = ''; hideCloudBanner();
         await loadBookList();
         await Promise.all([refreshStudents(), refreshWork()]);
