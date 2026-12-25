@@ -376,6 +376,16 @@
         <i class="fa-solid fa-circle-check"></i> Initialize Cloud Deployment
       </button>
 
+      <div id="normalUploadProgress" style="display:none;margin-top:14px;padding:12px;border:1px solid rgba(56,189,248,.35);border-radius:12px;background:rgba(14,165,233,.08)">
+        <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px">
+          <strong id="normalUploadProgressLabel" style="font-size:13px;overflow-wrap:anywhere">Preparing upload…</strong>
+          <strong id="normalUploadPercent" style="font-size:15px;color:#38bdf8;white-space:nowrap">0%</strong>
+        </div>
+        <div style="height:10px;background:rgba(148,163,184,.25);border-radius:99px;overflow:hidden">
+          <div id="normalUploadProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#38bdf8);border-radius:99px;transition:width .18s ease"></div>
+        </div>
+        <div id="normalUploadProgressDetail" style="font-size:11px;color:var(--text-muted);margin-top:6px">Waiting to start…</div>
+      </div>
       <div class="status-msg" id="panelStatus"></div>
     </div>
 
@@ -951,14 +961,9 @@
           formData.append('upload_preset', CLOUDINARY_PRESET);
 
           showStatus(`🚀 Uploading: ${file.name}...`, "success");
-          const cloudRes = await fetch(CLOUDINARY_URL, { method: 'POST', body: formData });
-          const cloudData = await cloudRes.json().catch(() => ({}));
-          if (!cloudRes.ok) {
-            const cloudMessage = cloudData && cloudData.error && cloudData.error.message;
-            throw new Error(cloudMessage
-              ? `Cloudinary rejected "${file.name}" (HTTP ${cloudRes.status}): ${cloudMessage}`
-              : `Cloudinary rejected "${file.name}" (HTTP ${cloudRes.status}) and returned no readable error detail. Check the upload preset and file format.`);
-          }
+          const cloudData = await uploadNormalFileWithProgress(file, (percent, loaded, total, speed) => {
+            updateNormalUploadProgress(file.name, percent, loaded, total, speed, selectedFilesQueue.indexOf(file) + 1, selectedFilesQueue.length);
+          });
           if (!cloudData.secure_url) throw new Error(`Cloudinary accepted the request but returned no secure file URL for "${file.name}".`);
           
           const finalTitle = mode === 'folder' ? file.name.replace(/\.[^/.]+$/, "") : (titleInput || file.name.replace(/\.[^/.]+$/, ""));
@@ -1007,6 +1012,57 @@
       } catch(err) {
         alert("Deletion failed: " + err.message);
       }
+    }
+
+    function updateNormalUploadProgress(fileName, percent, loaded, total, speed, fileNumber, fileCount) {
+      const panel = document.getElementById('normalUploadProgress');
+      const label = document.getElementById('normalUploadProgressLabel');
+      const value = document.getElementById('normalUploadPercent');
+      const fill = document.getElementById('normalUploadProgressFill');
+      const detail = document.getElementById('normalUploadProgressDetail');
+      if (!panel || !label || !value || !fill || !detail) return;
+      const p = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+      panel.style.display = 'block';
+      label.textContent = 'Uploading ' + fileName + ' (' + fileNumber + ' of ' + fileCount + ')';
+      value.textContent = p + '%';
+      fill.style.width = p + '%';
+      const mb = n => (Number(n || 0) / 1048576).toFixed(1);
+      detail.textContent = mb(loaded) + ' / ' + mb(total) + ' MB' + (speed ? ' · ' + speed + ' MB/s' : '');
+    }
+
+    function uploadNormalFileWithProgress(file, onProgress) {
+      return new Promise((resolve, reject) => {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('upload_preset', CLOUDINARY_PRESET);
+        const xhr = new XMLHttpRequest();
+        const started = Date.now();
+        xhr.open('POST', CLOUDINARY_URL, true);
+        xhr.timeout = 8 * 60 * 1000;
+        xhr.upload.onloadstart = () => onProgress(0, 0, file.size, '');
+        xhr.upload.onprogress = event => {
+          const elapsed = Math.max(0.1, (Date.now() - started) / 1000);
+          const speed = (event.loaded / 1048576 / elapsed).toFixed(2);
+          onProgress(event.lengthComputable ? event.loaded / event.total * 100 : 0, event.loaded, event.total || file.size, speed);
+        };
+        xhr.onload = () => {
+          let payload = {};
+          try { payload = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+          if (xhr.status < 200 || xhr.status >= 300) {
+            const reason = payload && payload.error && payload.error.message;
+            return reject(new Error(reason
+              ? 'Cloudinary rejected "' + file.name + '" (HTTP ' + xhr.status + '): ' + reason
+              : 'Cloudinary rejected "' + file.name + '" (HTTP ' + xhr.status + ') without a readable error detail.'));
+          }
+          if (!payload.secure_url) return reject(new Error((payload.error && payload.error.message) || 'Cloudinary did not return a secure file URL.'));
+          onProgress(100, file.size, file.size, '');
+          resolve(payload);
+        };
+        xhr.onerror = () => reject(new Error('Network connection interrupted before Cloudinary responded.'));
+        xhr.ontimeout = () => reject(new Error('Upload timed out after 8 minutes. Retry when the connection is stable.'));
+        xhr.onabort = () => reject(new Error('Upload was cancelled.'));
+        xhr.send(fd);
+      });
     }
 
     function showStatus(msg, type) {
