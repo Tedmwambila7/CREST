@@ -798,7 +798,7 @@
 
     function bookDuplicateKey(book) {
       if (!book) return '';
-      const clean = value => String(value || '').trim().toLowerCase().replace(/\\/g, '/').split('/').pop().replace(/\\.[^.]+$/, '').replace(/\\s+/g, ' ');
+      const clean = value => String(value || '').trim().toLowerCase().replace(/\\/g, '/').split('/').pop().replace(/\.[^.]+$/, '').replace(/\s+/g, ' ');
       const title = clean(book.fileName || book.title);
       if (!title) return '';
       return [title, clean(book.level), clean(book.className), clean(book.subject), clean(book.type)].join('|');
@@ -2177,6 +2177,7 @@
           const position = cursor++;
           if (position >= todo.length) return;
           const f = todo[position], index = quFiles.indexOf(f);
+          let duplicateKey = '';
           try {
             const chosenName = String(f.fileName || f.file.name).trim();
             if (!chosenName || /[\\/]/.test(chosenName)) throw new Error('enter a valid file name without folder separators');
@@ -2185,7 +2186,7 @@
             if (finalName.length > 180) throw new Error('file name is too long (maximum 180 characters)');
             const uploadFile = new File([f.file], finalName, { type: f.file.type || 'application/octet-stream', lastModified: f.file.lastModified });
             const candidate = { title: finalName.replace(/\.[^/.]+$/, ''), fileName: finalName, level, className, subject: f.subject, type };
-            const duplicateKey = bookDuplicateKey(candidate);
+            duplicateKey = bookDuplicateKey(candidate);
             if (duplicateKey && reservedKeys.has(duplicateKey)) {
               skipped++;
               f.done = true; f.progress = 100;
@@ -2211,7 +2212,7 @@
             };
             await persistOne(entry, f, index);
           } catch (e) {
-            if (typeof duplicateKey !== 'undefined' && duplicateKey) reservedKeys.delete(duplicateKey);
+            if (duplicateKey) reservedKeys.delete(duplicateKey);
             failed.push(f.file.name + ' — ' + e.message);
             quUpdateFileProgress(index, f.progress || 0, 'Failed: ' + e.message);
           }
