@@ -1939,10 +1939,12 @@
         const fd = new FormData();
         fd.append('file', file, fileName);
         fd.append('upload_preset', CLOUDINARY_PRESET);
-        fd.append('public_id', fileName.replace(/\\.[^.]+$/, ''));
+        // Let Cloudinary assign a unique asset ID. Reusing a filename as public_id
+        // caused collisions when the same book was uploaded more than once.
         const xhr = new XMLHttpRequest();
         const started = Date.now();
         xhr.open('POST', CLOUDINARY_URL, true);
+        xhr.timeout = 180000;
         xhr.upload.onprogress = event => {
           if (!event.lengthComputable) return;
           const elapsed = Math.max(0.1, (Date.now() - started) / 1000);
@@ -1950,25 +1952,40 @@
           onProgress(event.loaded / event.total * 100, speed + ' MB/s • ' + (event.loaded / 1048576).toFixed(1) + ' / ' + (event.total / 1048576).toFixed(1) + ' MB');
         };
         xhr.onload = () => {
-          if (xhr.status < 200 || xhr.status >= 300) return reject(new Error('upload failed (' + xhr.status + ')'));
-          try { resolve(JSON.parse(xhr.responseText)); }
-          catch (e) { reject(new Error('Invalid upload response')); }
+          let payload = {};
+          try { payload = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
+          if (xhr.status < 200 || xhr.status >= 300) {
+            const detail = payload && payload.error && payload.error.message;
+            return reject(new Error(detail || ('Cloudinary upload failed (HTTP ' + xhr.status + '). Check file size, format and upload preset.')));
+          }
+          if (!payload.secure_url) return reject(new Error((payload.error && payload.error.message) || 'Cloudinary did not return a secure file URL.'));
+          resolve(payload);
         };
-        xhr.onerror = () => reject(new Error('Network error during upload'));
-        xhr.onabort = () => reject(new Error('Upload cancelled'));
+        xhr.onerror = () => reject(new Error('Network connection interrupted. Check your internet and retry this file.'));
+        xhr.ontimeout = () => reject(new Error('Upload timed out after 3 minutes. Retry when the connection is stable.'));
+        xhr.onabort = () => reject(new Error('Upload was cancelled.'));
         xhr.send(fd);
       });
     }
     function quAdd(input) {
-      const skip = /^(\\.|thumbs\\.db$|desktop\\.ini$)/i, rejected = [];
-      Array.from(input.files || []).forEach(f => {
-        if (skip.test(f.name)) return;
-        if (f.type.startsWith('video/') && f.size > 100 * 1024 * 1024) { rejected.push(f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)'); return; }
-        if (!quFiles.some(x => x.file.name === f.name && x.file.size === f.size && (x.file.webkitRelativePath || '') === (f.webkitRelativePath || ''))) quFiles.push({ file: f, fileName: f.name, done: false });
+      const skip = /^(\.|thumbs\.db$|desktop\.ini$)/i;
+      let added = 0;
+      Array.from(input.files || []).forEach(file => {
+        if (skip.test(file.name) || !file.size) return;
+        const duplicate = quFiles.some(x =>
+          x.file.name === file.name && x.file.size === file.size &&
+          (x.file.webkitRelativePath || '') === (file.webkitRelativePath || '')
+        );
+        if (!duplicate) {
+          quFiles.push({ file, fileName: file.name, done: false });
+          added++;
+        }
       });
-      input.value = ''; quRender();
-      if (rejected.length) quStatus('These videos exceed the 100 MB limit and were not added: ' + rejected.join(', '), '#f59e0b');
-      else if (quFiles.length) quStatus('Files ready. Maximum video size: 100 MB each.', '#38bdf8');
+      input.value = '';
+      quRender();
+      if (added) quStatus(added + ' file' + (added === 1 ? '' : 's') + ' added to the upload queue.', '#38bdf8');
+      else if (quFiles.length) quStatus('These files are already in the queue.', '#f59e0b');
+      else quStatus('Choose one or more non-empty files to upload.', '#f59e0b');
     }
     function quRename(index, value) {
       if (!quFiles[index] || quFiles[index].done) return;
@@ -2038,7 +2055,8 @@
             if (!chosenName || /[\\/]/.test(chosenName)) throw new Error('enter a valid file name without folder separators');
             const extension = (f.file.name.match(/\.[^.]+$/) || [''])[0];
             const finalName = /\.[^.]+$/.test(chosenName) ? chosenName : chosenName + extension;
-            const uploadFile = new File([f.file], finalName, { type: f.file.type, lastModified: f.file.lastModified });
+            if (finalName.length > 180) throw new Error('file name is too long (maximum 180 characters)');
+            const uploadFile = new File([f.file], finalName, { type: f.file.type || 'application/octet-stream', lastModified: f.file.lastModified });
             f.progress = 0;
             quUpdateFileProgress(index, 0, 'Starting upload');
             quSetProgress(finalName, 0, 'Uploading in parallel...', true);
