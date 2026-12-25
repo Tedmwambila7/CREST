@@ -1273,6 +1273,113 @@
     }
 
   </style>
+
+  <style id="crest-enrollment-track-refresh">
+    /* High-contrast enrollment choices — visual-only; existing click handlers stay intact. */
+    body.student-view .sidebar-block:has(> #btn-primary) {
+      background: #ffffff !important;
+      border: 1px solid #dbe5f1 !important;
+      border-radius: 20px !important;
+      padding: 22px !important;
+      box-shadow: 0 12px 28px rgba(23,52,82,.09) !important;
+    }
+    body.student-view .sidebar-block:has(> #btn-primary) h3 {
+      color: #173452 !important;
+      font-size: 16px !important;
+      font-weight: 850 !important;
+      letter-spacing: -.02em !important;
+      border-bottom: 1px solid #e7edf5 !important;
+      padding-bottom: 14px !important;
+      margin-bottom: 16px !important;
+    }
+    body.student-view #btn-primary,
+    body.student-view #btn-secondary,
+    body.student-view #btn-tertiary {
+      width: 100% !important;
+      min-height: 82px !important;
+      margin: 0 0 12px !important;
+      padding: 14px 16px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: space-between !important;
+      gap: 12px !important;
+      border-radius: 16px !important;
+      color: #173452 !important;
+      font-size: 15px !important;
+      font-weight: 850 !important;
+      text-align: left !important;
+      box-shadow: 0 4px 12px rgba(20,48,88,.055) !important;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease !important;
+    }
+    body.student-view #btn-primary { background: linear-gradient(110deg,#e6f6ff,#f4fbff) !important; border: 2px solid #79c9f3 !important; }
+    body.student-view #btn-secondary { background: linear-gradient(110deg,#fff3df,#fffaf0) !important; border: 2px solid #f4bd58 !important; }
+    body.student-view #btn-tertiary { background: linear-gradient(110deg,#f1eaff,#faf7ff) !important; border: 2px solid #b99af5 !important; margin-bottom: 0 !important; }
+    body.student-view #btn-primary > span,
+    body.student-view #btn-secondary > span,
+    body.student-view #btn-tertiary > span {
+      display: inline-flex !important;
+      align-items: center !important;
+      gap: 13px !important;
+      color: #173452 !important;
+      font-size: 15px !important;
+      font-weight: 850 !important;
+      line-height: 1.3 !important;
+    }
+    body.student-view #btn-primary i.left-icon,
+    body.student-view #btn-secondary i.left-icon,
+    body.student-view #btn-tertiary i.left-icon {
+      width: 48px !important;
+      height: 48px !important;
+      flex: 0 0 48px !important;
+      display: inline-grid !important;
+      place-items: center !important;
+      border-radius: 14px !important;
+      font-size: 22px !important;
+      margin: 0 !important;
+    }
+    body.student-view #btn-primary i.left-icon { color: #087bb9 !important; background: #c9edff !important; box-shadow: inset 0 0 0 1px #8dd4f7 !important; }
+    body.student-view #btn-secondary i.left-icon { color: #a85a00 !important; background: #ffe2ad !important; box-shadow: inset 0 0 0 1px #f7c76f !important; }
+    body.student-view #btn-tertiary i.left-icon { color: #6334bd !important; background: #e3d5ff !important; box-shadow: inset 0 0 0 1px #c5a9ff !important; }
+    body.student-view #btn-primary > i:last-child,
+    body.student-view #btn-secondary > i:last-child,
+    body.student-view #btn-tertiary > i:last-child {
+      color: #45617e !important;
+      font-size: 15px !important;
+      opacity: 1 !important;
+    }
+    body.student-view #btn-primary:hover,
+    body.student-view #btn-secondary:hover,
+    body.student-view #btn-tertiary:hover,
+    body.student-view #btn-primary:focus-visible,
+    body.student-view #btn-secondary:focus-visible,
+    body.student-view #btn-tertiary:focus-visible {
+      transform: translateY(-2px) !important;
+      box-shadow: 0 9px 20px rgba(20,48,88,.12) !important;
+      outline: 3px solid rgba(37,99,235,.16) !important;
+      outline-offset: 2px !important;
+    }
+    body.student-view #btn-primary:hover { border-color:#168dcc !important; }
+    body.student-view #btn-secondary:hover { border-color:#e99a21 !important; }
+    body.student-view #btn-tertiary:hover { border-color:#8755df !important; }
+    @media(max-width:760px) {
+      body.student-view .sidebar-block:has(> #btn-primary) { padding: 16px !important; border-radius: 17px !important; }
+      body.student-view #btn-primary,
+      body.student-view #btn-secondary,
+      body.student-view #btn-tertiary { min-height: 76px !important; padding: 12px !important; }
+      body.student-view #btn-primary > span,
+      body.student-view #btn-secondary > span,
+      body.student-view #btn-tertiary > span { font-size: 14px !important; }
+      body.student-view #btn-primary i.left-icon,
+      body.student-view #btn-secondary i.left-icon,
+      body.student-view #btn-tertiary i.left-icon { width: 44px !important; height: 44px !important; flex-basis: 44px !important; font-size: 20px !important; }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      body.student-view #btn-primary,
+      body.student-view #btn-secondary,
+      body.student-view #btn-tertiary { transition:none !important; }
+    }
+  </style>
+
 </head>
 <body class="student-view">
 
