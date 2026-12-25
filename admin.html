@@ -1967,9 +1967,20 @@
           '<input type="text" value="' + esc(f.fileName || f.file.name) + '" aria-label="New upload file name" ' +
           'oninput="quRename(' + index + ', this.value)" ' +
           'style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:9px;border:1px solid rgba(56,189,248,.35);background:#111b3b;color:#fff;font-size:13px;" ' + (f.done ? 'disabled' : '') + ' />' +
-          '<div style="margin-top:7px;">' + tag + '</div></div>';
+          '<div style="margin-top:7px;">' + tag + '</div>' +
+          '<div style="margin-top:9px;height:6px;background:#1e293b;border-radius:99px;overflow:hidden;"><div data-qu-bar="' + index + '" style="height:100%;width:' + (f.progress || 0) + '%;background:linear-gradient(90deg,#0ea5e9,#22c55e);transition:width .15s;"></div></div>' +
+          '<small data-qu-progress="' + index + '" style="display:block;margin-top:4px;color:#94a3b8;">' + (f.done ? '100% · Saved to library' : (f.progress ? Math.round(f.progress) + '% · Uploading' : 'Waiting')) + '</small></div>';
       }).join('');
     }
+    function quUpdateFileProgress(index, percent, speed) {
+      const f = quFiles[index]; if (f) f.progress = Math.max(0, Math.min(100, percent || 0));
+      const bar = document.querySelector('[data-qu-bar="' + index + '"]');
+      const label = document.querySelector('[data-qu-progress="' + index + '"]');
+      if (bar) bar.style.width = (f ? f.progress : percent) + '%';
+      if (label) label.textContent = (f && f.done) ? '100% · Saved to library' :
+        Math.round(f ? f.progress : percent) + '% · ' + (speed || 'Uploading');
+    }
+
     async function quUpload() {
       if (quBusy) return;
       const level = document.getElementById('quLevel').value, className = document.getElementById('quClass').value;
@@ -1977,41 +1988,71 @@
       quRender();
       const todo = quFiles.filter(f => !f.done && f.subject);
       const noSubject = quFiles.filter(f => !f.done && !f.subject).length;
-      if (!todo.length) return quStatus(quFiles.length ? 'No subject could be read from the names. Pick a subject above, then press Upload.' : 'Add some files or a folder first.', '#f59e0b');
+      if (!todo.length) return quStatus(quFiles.length ? 'No subject could be read from the names. Pick a subject above, then press Upload again.' : 'Add some files or a folder first.', '#f59e0b');
+
       quBusy = true; document.getElementById('quGo').disabled = true;
-      let pending = [], failed = [], saved = 0;
-      const flush = async () => {
-        if (!pending.length) return;
-        const live = await rpc('get_books', { p_key: adminKey() });          // throws on error, so the catalogue is never overwritten by mistake
-        if (!Array.isArray(live)) throw new Error('Could not read the current catalogue');
-        await saveBooks(live.concat(pending)); saved += pending.length; pending = [];
+      let failed = [], saved = 0, cursor = 0;
+      // Upload a few files simultaneously, but serialize catalogue writes to prevent lost updates.
+      let saveQueue = Promise.resolve();
+      const persistOne = async (entry, item, index) => {
+        const task = saveQueue.catch(() => {}).then(async () => {
+          const live = await rpc('get_books', { p_key: adminKey() });
+          if (!Array.isArray(live)) throw new Error('Could not read the current catalogue');
+          await saveBooks(live.concat([entry]));
+          saved++;
+          item.done = true; item.progress = 100;
+          quUpdateFileProgress(index, 100, 'Saved to library');
+          quStatus('✓ ' + item.file.name + ' uploaded and saved. ' + saved + ' of ' + todo.length + ' completed.', '#22c55e');
+        });
+        saveQueue = task;
+        await task;
       };
-      try {
-        for (let i = 0; i < todo.length; i++) {
-          const f = todo[i];
-          quStatus('Uploading ' + (i + 1) + ' of ' + todo.length + ': ' + f.file.name, '#38bdf8');
+
+      async function worker() {
+        while (true) {
+          const position = cursor++;
+          if (position >= todo.length) return;
+          const f = todo[position], index = quFiles.indexOf(f);
           try {
             const chosenName = String(f.fileName || f.file.name).trim();
-            if (!chosenName || /[\\/\\\\]/.test(chosenName)) throw new Error('enter a valid file name without folder separators');
+            if (!chosenName || /[\\/]/.test(chosenName)) throw new Error('enter a valid file name without folder separators');
             const extension = (f.file.name.match(/\.[^.]+$/) || [''])[0];
             const finalName = /\.[^.]+$/.test(chosenName) ? chosenName : chosenName + extension;
             const uploadFile = new File([f.file], finalName, { type: f.file.type, lastModified: f.file.lastModified });
-            quSetProgress(finalName, 0, 'Starting upload...', true);
+            f.progress = 0;
+            quUpdateFileProgress(index, 0, 'Starting upload');
+            quSetProgress(finalName, 0, 'Uploading in parallel...', true);
             const data = await quUploadFileWithProgress(uploadFile, finalName, (percent, speed) => {
+              quUpdateFileProgress(index, percent, speed);
               quSetProgress(finalName, percent, speed, true);
             });
-            quSetProgress(finalName, 100, 'Upload complete • saving to your library...', true);
-            pending.push({ title: finalName.replace(/\\.[^/.]+$/, ''), fileName: finalName, level: level, className: className, subject: f.subject, type: type, syllabus: 'National', description: 'Quick upload', link: data.secure_url, timestamp: new Date().toISOString() });
-            f.done = true;
-            if (pending.length >= 5) await flush();
-          } catch (e) { failed.push(f.file.name + ' — ' + e.message); }
+            quUpdateFileProgress(index, 100, 'Upload complete · saving');
+            const entry = {
+              title: finalName.replace(/\.[^/.]+$/, ''), fileName: finalName,
+              level: level, className: className, subject: f.subject, type: type,
+              syllabus: 'National', description: 'Quick upload', link: data.secure_url,
+              timestamp: new Date().toISOString()
+            };
+            await persistOne(entry, f, index);
+          } catch (e) {
+            failed.push(f.file.name + ' — ' + e.message);
+            quUpdateFileProgress(index, f.progress || 0, 'Failed: ' + e.message);
+          }
         }
-        await flush();
-      } catch (e) { failed.push('Saving to the library failed: ' + e.message); }
-      quBusy = false; document.getElementById('quGo').disabled = false;
-      quSetProgress('', 0, '', false);
+      }
+
+      try {
+        const workers = Array.from({ length: Math.min(3, todo.length) }, () => worker());
+        await Promise.all(workers);
+      } catch (e) {
+        failed.push('Upload queue error: ' + e.message);
+      } finally {
+        quBusy = false; document.getElementById('quGo').disabled = false;
+        quSetProgress('', 0, '', false);
+      }
+
       quFiles = quFiles.filter(f => !f.done); quRender();
-      let msg = saved ? '✅ ' + saved + ' file' + (saved === 1 ? '' : 's') + ' added to ' + className + ' › ' + document.getElementById('quType').selectedOptions[0].textContent + '.' : '⚠️ Nothing was added.';
+      let msg = saved ? '✅ ' + saved + ' file' + (saved === 1 ? '' : 's') + ' uploaded and saved individually to ' + className + ' › ' + document.getElementById('quType').selectedOptions[0].textContent + '.' : '⚠️ Nothing was added.';
       if (noSubject) msg += '\n⚠️ ' + noSubject + ' file' + (noSubject === 1 ? '' : 's') + ' not uploaded: no subject found in the name. Pick a subject above and press Upload again.';
       if (failed.length) msg += '\n❌ Problems:\n' + failed.join('\n');
       quStatus(msg, failed.length || noSubject ? '#f59e0b' : '#22c55e');
