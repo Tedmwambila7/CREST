@@ -1943,15 +1943,35 @@
         // caused collisions when the same book was uploaded more than once.
         const xhr = new XMLHttpRequest();
         const started = Date.now();
+        let lastProgressAt = started;
+        let sentBytes = 0;
+        let stallTimer = null;
+        const stopStallTimer = () => { if (stallTimer) clearInterval(stallTimer); stallTimer = null; };
         xhr.open('POST', CLOUDINARY_URL, true);
-        xhr.timeout = 180000;
+        // Large books/videos on mobile connections need more than a short request timeout.
+        xhr.timeout = 8 * 60 * 1000;
+        xhr.upload.onloadstart = () => {
+          lastProgressAt = Date.now();
+          onProgress(0, 'Connecting to Cloudinary…');
+          stallTimer = setInterval(() => {
+            if (sentBytes === 0 && Date.now() - lastProgressAt > 12000) {
+              onProgress(0, 'Connected request; waiting for network to send the first bytes…');
+            }
+          }, 4000);
+        };
         xhr.upload.onprogress = event => {
-          if (!event.lengthComputable) return;
+          lastProgressAt = Date.now();
+          sentBytes = event.loaded || 0;
+          if (!event.lengthComputable) {
+            onProgress(0, 'Sending file data…');
+            return;
+          }
           const elapsed = Math.max(0.1, (Date.now() - started) / 1000);
           const speed = (event.loaded / 1048576 / elapsed).toFixed(2);
           onProgress(event.loaded / event.total * 100, speed + ' MB/s • ' + (event.loaded / 1048576).toFixed(1) + ' / ' + (event.total / 1048576).toFixed(1) + ' MB');
         };
         xhr.onload = () => {
+          stopStallTimer();
           let payload = {};
           try { payload = JSON.parse(xhr.responseText || '{}'); } catch (_) {}
           if (xhr.status < 200 || xhr.status >= 300) {
@@ -1961,9 +1981,9 @@
           if (!payload.secure_url) return reject(new Error((payload.error && payload.error.message) || 'Cloudinary did not return a secure file URL.'));
           resolve(payload);
         };
-        xhr.onerror = () => reject(new Error('Network connection interrupted. Check your internet and retry this file.'));
-        xhr.ontimeout = () => reject(new Error('Upload timed out after 3 minutes. Retry when the connection is stable.'));
-        xhr.onabort = () => reject(new Error('Upload was cancelled.'));
+        xhr.onerror = () => { stopStallTimer(); reject(new Error('Network connection interrupted before Cloudinary responded. Check the connection and retry.')); };
+        xhr.ontimeout = () => { stopStallTimer(); reject(new Error('Upload timed out after 8 minutes. Retry when the connection is stable.')); };
+        xhr.onabort = () => { stopStallTimer(); reject(new Error('Upload was cancelled.')); };
         xhr.send(fd);
       });
     }
@@ -2058,8 +2078,9 @@
             if (finalName.length > 180) throw new Error('file name is too long (maximum 180 characters)');
             const uploadFile = new File([f.file], finalName, { type: f.file.type || 'application/octet-stream', lastModified: f.file.lastModified });
             f.progress = 0;
-            quUpdateFileProgress(index, 0, 'Starting upload');
-            quSetProgress(finalName, 0, 'Uploading in parallel...', true);
+            quUpdateFileProgress(index, 0, 'Connecting to Cloudinary…');
+            quSetProgress(finalName, 0, 'Connecting to Cloudinary…', true);
+            quStatus('Starting upload for ' + finalName + '…', '#38bdf8');
             const data = await quUploadFileWithProgress(uploadFile, finalName, (percent, speed) => {
               quUpdateFileProgress(index, percent, speed);
               quSetProgress(finalName, percent, speed, true);
