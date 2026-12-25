@@ -2042,7 +2042,7 @@
       }
 
       try {
-        const workers = Array.from({ length: Math.min(3, todo.length) }, () => worker());
+        const workers = Array.from({ length: Math.min(5, todo.length) }, () => worker());
         await Promise.all(workers);
       } catch (e) {
         failed.push('Upload queue error: ' + e.message);
