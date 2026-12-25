@@ -796,6 +796,18 @@
       catch (err) { console.error(err); return []; }
     }
 
+    function bookDuplicateKey(book) {
+      if (!book) return '';
+      const clean = value => String(value || '').trim().toLowerCase().replace(/\\/g, '/').split('/').pop().replace(/\.[^.]+$/, '').replace(/\s+/g, ' ');
+      const title = clean(book.fileName || book.title);
+      if (!title) return '';
+      return [title, clean(book.level), clean(book.className), clean(book.subject), clean(book.type)].join('|');
+    }
+    function bookAlreadyExists(catalog, candidate) {
+      const key = bookDuplicateKey(candidate);
+      return !!key && Array.isArray(catalog) && catalog.some(book => bookDuplicateKey(book) === key);
+    }
+
     async function saveBooks(booksArray) {
       await rpc('admin_set_books', { p_key: adminKey(), p_books: booksArray });
     }
@@ -954,44 +966,43 @@
 
       try {
         let liveCatalog = await getBooks();
+        let uploadedCount = 0, skippedCount = 0;
 
         for (let file of selectedFilesQueue) {
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('upload_preset', CLOUDINARY_PRESET);
+          const finalTitle = mode === 'folder' ? file.name.replace(/\.[^/.]+$/, "") : (titleInput || file.name.replace(/\.[^/.]+$/, ""));
+          const finalSubject = file.detectedSubject || subject;
+          const finalType = file.detectedType || type;
+          const finalClass = file.detectedClass || className;
+          const candidate = { title: finalTitle, fileName: file.name, level, className: finalClass, subject: finalSubject, type: finalType };
+          if (bookAlreadyExists(liveCatalog, candidate)) {
+            skippedCount++;
+            showStatus(`⏭️ Skipped already-uploaded file: ${file.name} (${skippedCount} skipped).`, "success");
+            continue;
+          }
 
           showStatus(`🚀 Uploading: ${file.name}...`, "success");
           const cloudData = await uploadNormalFileWithProgress(file, (percent, loaded, total, speed) => {
             updateNormalUploadProgress(file.name, percent, loaded, total, speed, selectedFilesQueue.indexOf(file) + 1, selectedFilesQueue.length);
           });
           if (!cloudData.secure_url) throw new Error(`Cloudinary accepted the request but returned no secure file URL for "${file.name}".`);
-          
-          const finalTitle = mode === 'folder' ? file.name.replace(/\.[^/.]+$/, "") : (titleInput || file.name.replace(/\.[^/.]+$/, ""));
-          const finalFileUrl = cloudData.secure_url;
-
-          // Use auto-detected subject/type from the folder's subfolder structure & file extension
-          // (set in handleFolderSelection). Falls back to the dropdown selections if nothing was detected.
-          const finalSubject = file.detectedSubject || subject;
-          const finalType = file.detectedType || type;
-          const finalClass = file.detectedClass || className;
 
           const newResourceNode = {
-            title: finalTitle,
-            level: level,
-            className: finalClass,
-            subject: finalSubject,
-            type: finalType,
+            title: finalTitle, fileName: file.name, fileSize: file.size,
+            level: level, className: finalClass, subject: finalSubject, type: finalType,
             syllabus: syllabus,
             description: description || "Premium study reference framework.",
-            link: finalFileUrl,
+            link: cloudData.secure_url,
             timestamp: new Date().toISOString()
           };
           liveCatalog.push(newResourceNode);
+          uploadedCount++;
         }
 
-        showStatus("🚀 Finalizing data ledger sync matrix...", "success");
-        await saveBooks(liveCatalog);
-        showStatus("✅ Execution complete! Assets organized into database structures.", "success");
+        if (uploadedCount) {
+          showStatus("🚀 Saving new files to the library...", "success");
+          await saveBooks(liveCatalog);
+        }
+        showStatus(`✅ Upload complete: ${uploadedCount} new file(s) uploaded; ${skippedCount} duplicate(s) skipped.`, "success");
         resetConsoleFormFields();
         await loadBookList();
       } catch (err) {
@@ -2142,8 +2153,10 @@
       if (!todo.length) return quStatus(quFiles.length ? 'No subject could be read from the names. Pick a subject above, then press Upload again.' : 'Add some files or a folder first.', '#f59e0b');
 
       quBusy = true; document.getElementById('quGo').disabled = true;
-      let failed = [], saved = 0, cursor = 0;
-      // Upload a few files simultaneously, but serialize catalogue writes to prevent lost updates.
+      let failed = [], saved = 0, skipped = 0, cursor = 0;
+      const initialCatalog = await getBooks();
+      const reservedKeys = new Set((Array.isArray(initialCatalog) ? initialCatalog : []).map(bookDuplicateKey).filter(Boolean));
+      // Reserve names before network work so parallel workers cannot upload the same book twice.
       let saveQueue = Promise.resolve();
       const persistOne = async (entry, item, index) => {
         const task = saveQueue.catch(() => {}).then(async () => {
@@ -2164,6 +2177,7 @@
           const position = cursor++;
           if (position >= todo.length) return;
           const f = todo[position], index = quFiles.indexOf(f);
+          let duplicateKey = '';
           try {
             const chosenName = String(f.fileName || f.file.name).trim();
             if (!chosenName || /[\\/]/.test(chosenName)) throw new Error('enter a valid file name without folder separators');
@@ -2171,6 +2185,16 @@
             const finalName = /\.[^.]+$/.test(chosenName) ? chosenName : chosenName + extension;
             if (finalName.length > 180) throw new Error('file name is too long (maximum 180 characters)');
             const uploadFile = new File([f.file], finalName, { type: f.file.type || 'application/octet-stream', lastModified: f.file.lastModified });
+            const candidate = { title: finalName.replace(/\.[^/.]+$/, ''), fileName: finalName, level, className, subject: f.subject, type };
+            duplicateKey = bookDuplicateKey(candidate);
+            if (duplicateKey && reservedKeys.has(duplicateKey)) {
+              skipped++;
+              f.done = true; f.progress = 100;
+              quUpdateFileProgress(index, 100, 'Skipped · already in library');
+              quStatus('⏭️ Skipped duplicate: ' + finalName + ' (' + skipped + ' skipped).', '#f59e0b');
+              continue;
+            }
+            if (duplicateKey) reservedKeys.add(duplicateKey);
             f.progress = 0;
             quUpdateFileProgress(index, 0, 'Connecting to Cloudinary…');
             quSetProgress(finalName, 0, 'Connecting to Cloudinary…', true);
@@ -2182,12 +2206,13 @@
             quUpdateFileProgress(index, 100, 'Upload complete · saving');
             const entry = {
               title: finalName.replace(/\.[^/.]+$/, ''), fileName: finalName,
-              level: level, className: className, subject: f.subject, type: type,
+              level: level, className: className, subject: f.subject, type: type, fileSize: f.file.size,
               syllabus: 'National', description: 'Quick upload', link: data.secure_url,
               timestamp: new Date().toISOString()
             };
             await persistOne(entry, f, index);
           } catch (e) {
+            if (duplicateKey) reservedKeys.delete(duplicateKey);
             failed.push(f.file.name + ' — ' + e.message);
             quUpdateFileProgress(index, f.progress || 0, 'Failed: ' + e.message);
           }
@@ -2205,7 +2230,7 @@
       }
 
       quFiles = quFiles.filter(f => !f.done); quRender();
-      let msg = saved ? '✅ ' + saved + ' file' + (saved === 1 ? '' : 's') + ' uploaded and saved individually to ' + className + ' › ' + document.getElementById('quType').selectedOptions[0].textContent + '.' : '⚠️ Nothing was added.';
+      let msg = '✅ ' + saved + ' new file' + (saved === 1 ? '' : 's') + ' uploaded and saved; ' + skipped + ' duplicate(s) skipped.';
       if (noSubject) msg += '\n⚠️ ' + noSubject + ' file' + (noSubject === 1 ? '' : 's') + ' not uploaded: no subject found in the name. Pick a subject above and press Upload again.';
       if (failed.length) msg += '\n❌ Problems:\n' + failed.join('\n');
       quStatus(msg, failed.length || noSubject ? '#f59e0b' : '#22c55e');
