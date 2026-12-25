@@ -1463,6 +1463,46 @@
     }
   </style>
 
+
+  <style id="crest-library-folder-card-contrast">
+    /* Library subject/folder tiles sit on a light panel: use dark, readable labels. */
+    body.student-view #repoGrid .folder-card {
+      background: #f7faff !important;
+      border: 1px solid #d5e1ee !important;
+      color: #183957 !important;
+      opacity: 1 !important;
+      text-shadow: none !important;
+      box-shadow: 0 3px 10px rgba(24,57,87,.06) !important;
+    }
+    body.student-view #repoGrid .folder-card .fc-name {
+      color: #173b5b !important;
+      font-size: 14px !important;
+      font-weight: 850 !important;
+      opacity: 1 !important;
+      text-shadow: none !important;
+    }
+    body.student-view #repoGrid .folder-card .fc-meta {
+      color: #526b83 !important;
+      font-size: 12px !important;
+      font-weight: 600 !important;
+      opacity: 1 !important;
+    }
+    body.student-view #repoGrid .folder-card:hover,
+    body.student-view #repoGrid .folder-card:focus-visible {
+      background: #eaf4ff !important;
+      border-color: #54a9dc !important;
+      outline: 2px solid rgba(37,139,197,.14) !important;
+      outline-offset: 2px !important;
+    }
+    body.student-view #repoGrid .folder-card:active {
+      background: #deefff !important;
+    }
+    @media(max-width:760px) {
+      body.student-view #repoGrid .folder-card .fc-name { font-size: 14px !important; }
+      body.student-view #repoGrid .folder-card .fc-meta { font-size: 12px !important; }
+    }
+  </style>
+
 </head>
 <body class="student-view">
 
