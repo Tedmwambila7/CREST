@@ -952,8 +952,14 @@
 
           showStatus(`🚀 Uploading: ${file.name}...`, "success");
           const cloudRes = await fetch(CLOUDINARY_URL, { method: 'POST', body: formData });
-          if (!cloudRes.ok) throw new Error(`Cloudinary endpoint failure status ${cloudRes.status}`);
-          const cloudData = await cloudRes.json();
+          const cloudData = await cloudRes.json().catch(() => ({}));
+          if (!cloudRes.ok) {
+            const cloudMessage = cloudData && cloudData.error && cloudData.error.message;
+            throw new Error(cloudMessage
+              ? `Cloudinary rejected "${file.name}" (HTTP ${cloudRes.status}): ${cloudMessage}`
+              : `Cloudinary rejected "${file.name}" (HTTP ${cloudRes.status}) and returned no readable error detail. Check the upload preset and file format.`);
+          }
+          if (!cloudData.secure_url) throw new Error(`Cloudinary accepted the request but returned no secure file URL for "${file.name}".`);
           
           const finalTitle = mode === 'folder' ? file.name.replace(/\.[^/.]+$/, "") : (titleInput || file.name.replace(/\.[^/.]+$/, ""));
           const finalFileUrl = cloudData.secure_url;
