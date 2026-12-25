@@ -1380,6 +1380,89 @@
     }
   </style>
 
+
+  <style id="crest-grade-subject-contrast">
+    /* Make Form / Standard / Year and subject choices readable without changing track cards. */
+    body.student-view #classFilterBox,
+    body.student-view #subjectFilterBox {
+      background: #ffffff !important;
+      border: 1px solid #d7e2ef !important;
+      border-radius: 18px !important;
+      padding: 18px !important;
+      box-shadow: 0 10px 24px rgba(23,52,82,.08) !important;
+    }
+    body.student-view #classFilterBox h3,
+    body.student-view #subjectFilterBox h3 {
+      color: #173452 !important;
+      font-weight: 850 !important;
+      font-size: 14px !important;
+      border-bottom: 1px solid #e3ebf4 !important;
+      padding-bottom: 12px !important;
+    }
+    body.student-view #classContainer,
+    body.student-view #subjectContainer {
+      gap: 9px !important;
+    }
+    body.student-view #classContainer .folder-item-btn,
+    body.student-view #subjectContainer .folder-item-btn {
+      min-height: 54px !important;
+      padding: 11px 13px !important;
+      margin: 0 !important;
+      background: #f1f6fc !important;
+      border: 1px solid #cbd9e9 !important;
+      border-radius: 12px !important;
+      color: #183957 !important;
+      font-size: 14px !important;
+      font-weight: 800 !important;
+      opacity: 1 !important;
+      text-shadow: none !important;
+      box-shadow: 0 2px 6px rgba(24,57,87,.05) !important;
+    }
+    body.student-view #classContainer .folder-item-btn > span,
+    body.student-view #subjectContainer .folder-item-btn > span {
+      color: #183957 !important;
+      font-weight: 800 !important;
+      opacity: 1 !important;
+    }
+    body.student-view #classContainer .folder-item-btn i.left-icon,
+    body.student-view #subjectContainer .folder-item-btn i.left-icon {
+      color: #087dbb !important;
+      font-size: 16px !important;
+      opacity: 1 !important;
+    }
+    body.student-view #classContainer .folder-item-btn > i:last-child,
+    body.student-view #subjectContainer .folder-item-btn > i:last-child {
+      color: #42617e !important;
+      opacity: 1 !important;
+    }
+    body.student-view #classContainer .folder-item-btn:hover,
+    body.student-view #subjectContainer .folder-item-btn:hover {
+      background: #e2f2ff !important;
+      border-color: #2998d0 !important;
+      color: #103b5d !important;
+    }
+    body.student-view #classContainer .folder-item-btn.active,
+    body.student-view #subjectContainer .folder-item-btn.active {
+      background: #d9edff !important;
+      border: 2px solid #1688c5 !important;
+      color: #103b5d !important;
+      box-shadow: 0 0 0 2px rgba(22,136,197,.1) !important;
+    }
+    body.student-view #classContainer .folder-item-btn.active > span,
+    body.student-view #subjectContainer .folder-item-btn.active > span {
+      color: #103b5d !important;
+    }
+    @media(max-width:760px) {
+      body.student-view #classFilterBox,
+      body.student-view #subjectFilterBox { padding: 14px !important; }
+      body.student-view #classContainer .folder-item-btn,
+      body.student-view #subjectContainer .folder-item-btn {
+        min-height: 52px !important;
+        font-size: 14px !important;
+      }
+    }
+  </style>
+
 </head>
 <body class="student-view">
 
