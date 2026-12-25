@@ -1968,14 +1968,24 @@
       });
     }
     function quAdd(input) {
-      const skip = /^(\\.|thumbs\\.db$|desktop\\.ini$)/i, rejected = [];
-      Array.from(input.files || []).forEach(f => {
-        if (skip.test(f.name)) return;
-        if (!quFiles.some(x => x.file.name === f.name && x.file.size === f.size && (x.file.webkitRelativePath || '') === (f.webkitRelativePath || ''))) quFiles.push({ file: f, fileName: f.name, done: false });
+      const skip = /^(\.|thumbs\.db$|desktop\.ini$)/i;
+      let added = 0;
+      Array.from(input.files || []).forEach(file => {
+        if (skip.test(file.name) || !file.size) return;
+        const duplicate = quFiles.some(x =>
+          x.file.name === file.name && x.file.size === file.size &&
+          (x.file.webkitRelativePath || '') === (file.webkitRelativePath || '')
+        );
+        if (!duplicate) {
+          quFiles.push({ file, fileName: file.name, done: false });
+          added++;
+        }
       });
-      input.value = ''; quRender();
-      if (rejected.length) quStatus('Skipped unsupported system files: ' + rejected.join(', '), '#f59e0b');
-      else if (quFiles.length) quStatus('Files ready. Upload limits are determined by the connected Cloudinary account and preset.', '#38bdf8');
+      input.value = '';
+      quRender();
+      if (added) quStatus(added + ' file' + (added === 1 ? '' : 's') + ' added to the upload queue.', '#38bdf8');
+      else if (quFiles.length) quStatus('These files are already in the queue.', '#f59e0b');
+      else quStatus('Choose one or more non-empty files to upload.', '#f59e0b');
     }
     function quRename(index, value) {
       if (!quFiles[index] || quFiles[index].done) return;
