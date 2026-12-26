@@ -20,6 +20,7 @@
     row.textContent=(file.webkitRelativePath||file.name)+' — '+state+(detail?' · '+detail:'');
   }
   function mount(){
+    return; // All resource uploads now use the unified Senior/Junior upload form.
     if(!$('normalUploadProgress')||$('largeBookUploadBtn'))return;
     var wrap=document.createElement('div');wrap.id='largeBookUploadPanel';
     wrap.style.cssText='margin-top:18px;padding:16px;border:1px solid rgba(56,189,248,.3);border-radius:14px;background:rgba(14,165,233,.06)';
