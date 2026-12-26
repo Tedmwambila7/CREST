@@ -26,6 +26,12 @@ async function loadTus(){
  await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('Could not load resumable upload support. Check your internet connection.'));document.head.appendChild(s);});
  if(!window.tus||!window.tus.Upload)throw new Error('Resumable upload library did not initialize.');
 }
+async function readBookCatalogStrict(){
+ if(typeof rpc!=='function'||typeof adminKey!=='function'||!adminKey())throw new Error('Your administrator session is not ready. Please sign in again.');
+ const books=await rpc('get_books',{p_key:adminKey()});
+ if(!Array.isArray(books))throw new Error('The existing book catalogue could not be verified. No upload will be added, to protect your current library.');
+ return books;
+}
 async function edgeAction(action,extra){
  const endpoint=SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage';
  const response=await fetch(endpoint,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action,bucket:BUCKET},extra||{}))});
@@ -41,7 +47,7 @@ async function uploadBook(file){
  let signed=null,uploaded=false;
  setBusy(true);showStatus('Checking the book catalogue for duplicates…','success');
  try{
-  const catalog=await getBooks();
+  const catalog=await readBookCatalogStrict();
   if(bookAlreadyExists(catalog,candidate)){showStatus('Skipped: this book already exists in the selected level, class, subject and category.','success');return;}
   await loadTus();showProgress(file.name,0,'Requesting a secure upload token…');
   signed=await edgeAction('large-upload-url',{name:file.name});
@@ -56,7 +62,7 @@ async function uploadBook(file){
   });
   showProgress(file.name,100,'File transfer complete. Saving book catalogue record…');
   const node={title,fileName:file.name,fileSize:file.size,level,className,subject,type,syllabus:$('bookSyllabus').value,description:$('bookDesc').value.trim()||'Premium study reference framework.',link:'',storageBucket:BUCKET,storagePath:signed.path,timestamp:new Date().toISOString()};
-  const live=await getBooks();if(bookAlreadyExists(live,node)){await edgeAction('delete',{path:signed.path});showStatus('A matching book was added by another upload session; the extra copy was skipped.','success');return;}
+  const live=await readBookCatalogStrict();if(bookAlreadyExists(live,node)){await edgeAction('delete',{path:signed.path});showStatus('A matching book was added by another upload session; the extra copy was skipped.','success');return;}
   live.push(node);await saveBooks(live);showProgress(file.name,100,'Upload complete.');showStatus('Large book uploaded successfully to the CREST library.','success');$('largeBookFile').value='';await loadBookList();
  }catch(e){showStatus('Large File Upload failed: '+(e&&e.message?e.message:String(e)),'danger');if(signed&&uploaded){try{await edgeAction('delete',{path:signed.path});}catch(cleanupError){console.warn('Could not clean up unlisted large book.',cleanupError);}}}
  finally{activeUpload=null;setBusy(false);}
