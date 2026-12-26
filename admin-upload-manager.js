@@ -33,7 +33,7 @@
   }
   function waitForRetry(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
   async function edge(action,extra){
-    var url=SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage';
+    var url=SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage';
     var body=JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action:action,bucket:BUCKET},extra||{}));
     var delays=[1000,2500,5000];
     var lastError=null;
