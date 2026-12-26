@@ -3971,7 +3971,7 @@ document.addEventListener('DOMContentLoaded',()=>{const b=el('videoLessonCountBa
   window.crestChooseResourceLevel = async function(level){
     if(!["Junior","Senior"].includes(level))return;selectedLevel=level;
     const heading=$("studentResourceHeading"),list=$("studentResourceList");
-    if(heading)heading.textContent=level+" · Books and Past Papers";
+    if(heading)heading.textContent=level+" · Learning Materials";
     if(!studentSession||!studentSession.token){if(list)list.innerHTML="<p>Please sign in again to access learning materials.</p>";return;}
     if(list)list.innerHTML="<p>Loading "+level+" resources…</p>";
     try{
