@@ -862,6 +862,8 @@
       if (typeof window.executeResourceCloudDeploymentWithProgress === 'function') {
         return window.executeResourceCloudDeploymentWithProgress();
       }
+      showStatus('The secure upload manager did not load. Refresh the administrator page and try again.','danger');
+      return;
       const titleInput = document.getElementById('bookTitle').value.trim();
       const level = document.getElementById('bookLevel').value;
       const className = document.getElementById('bookClass').value;
@@ -1072,6 +1074,8 @@
       selectedFilesQueue = [];
       document.getElementById('fileIndicator').style.display = 'none';
       document.getElementById('uploadPromptText').style.display = 'block';
+      document.getElementById('hiddenFileBrowser').value = '';
+      document.getElementById('hiddenFolderBrowser').value = '';
     }
 
 
