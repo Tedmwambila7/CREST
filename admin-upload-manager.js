@@ -3,7 +3,8 @@
   if (window.CrestUploadManager) return;
   var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
   var active=new Map(), tusLoading=null;
-  function relativeFolder(file){var p=String(file.webkitRelativePath||'').replace(/\\\\/g,'/').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}\n  function ticketKey(file){return 'crest-upload-ticket-v4:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
+  function relativeFolder(file){var p=String(file.webkitRelativePath||'').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}
+  function ticketKey(file){return 'crest-upload-ticket-v4:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
   function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
   function mime(file){
     if(file.type)return file.type;
