@@ -47,11 +47,15 @@
         try{d=raw?JSON.parse(raw):{};}catch(_){}
         if(r.ok&&!d.error)return d;
         var serverError=d.error||('Secure storage request failed (HTTP '+r.status+').');
-        if((r.status===429||r.status>=500)&&attempt<3){lastError=new Error(serverError);await waitForRetry(delays[attempt]);continue;}
-        throw new Error(serverError);
+        if(r.status===429||r.status>=500){
+          lastError=new Error(serverError);
+          if(attempt<3){await waitForRetry(delays[attempt]);continue;}
+          break;
+        }
+        var permanentError=new Error(serverError);permanentError.permanent=true;throw permanentError;
       }catch(error){
         if(timeout)clearTimeout(timeout);
-        if(error&&error.message&&/^Secure storage request failed|^Administrator session is invalid|^Only administrators|^Files must be|^The file name|^The selected folder|^Learning resources/.test(error.message))throw error;
+        if(error&&error.permanent)throw error;
         lastError=error;
         if(attempt<3){await waitForRetry(delays[attempt]);continue;}
       }
