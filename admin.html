@@ -306,39 +306,8 @@
     <div class="panel-card">
       <h3><i class="fa-solid fa-cloud-arrow-up" style="color:var(--accent-primary);"></i> Dispatch New Resource</h3>
       
-      <div class="form-group">
-        <label>Resource Node Title</label>
-        <input type="text" id="bookTitle" placeholder="e.g. Pure Mathematics Masterclass Vol. 1" />
-      </div>
-
-      <div class="form-group">
-        <label>System Track Level</label>
-        <select id="bookLevel" onchange="adaptFormAllocations()">
-          <option value="primary">Primary School Tier</option>
-          <option value="secondary" selected>Secondary School Tier</option>
-          <option value="tertiary">Tertiary Advanced Level</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>Grade Allocation Node</label>
-        <select id="bookClass"></select>
-      </div>
-
-      <div class="form-group">
-        <label>Subject Allocation Core</label>
-        <select id="bookSubject"></select>
-      </div>
-
-      <div class="form-group">
-        <label>Resource Asset Category</label>
-        <select id="bookType">
-          <option value="Book">📖 eBook Textbook</option>
-          <option value="Video Lesson">📺 Video Masterclass</option>
-          <option value="Notes">📓 Lecture Notes</option>
-          <option value="Past Paper">📝 Past Exam Paper</option>
-        </select>
-      </div>
+      <div class="form-group"><label>School Level</label><select id="bookLevel"><option value="Junior">Junior</option><option value="Senior" selected>Senior</option></select></div>
+      <div class="form-group"><label>Resource Category</label><select id="bookCategory"><option value="Books">Books</option><option value="Past Papers">Past Papers</option></select></div>
 
       <div class="form-group">
         <label>Curriculum Stream Syllabus</label>
@@ -354,14 +323,6 @@
       </div>
 
       <div class="form-group">
-        <label>Upload Selection Mode</label>
-        <select id="uploadMode" onchange="toggleUploadMode()">
-          <option value="file">📄 Single File Mode</option>
-          <option value="folder">📁 Whole Folder Mode</option>
-        </select>
-      </div>
-
-      <div class="form-group">
         <label>Cloud Storage File Upload</label>
         <div class="upload-box" onclick="triggerSystemFileBrowser()">
           <i class="fa-solid fa-folder-open" id="uploadBoxIcon"></i>
@@ -369,7 +330,7 @@
           <div class="file-indicator" id="fileIndicator"></div>
         </div>
         <input type="file" id="hiddenFileBrowser" style="display: none;" onchange="handleFileSelection(event)" />
-        <input type="file" id="hiddenFolderBrowser" style="display: none;" webkitdirectory directory onchange="handleFolderSelection(event)" />
+        <input type="file" id="hiddenFolderBrowser" style="display: none;" webkitdirectory directory multiple onchange="handleFolderSelection(event)" />
       </div>
 
       <button class="action-btn" id="submitBtn" onclick="executeResourceCloudDeployment()">
@@ -631,29 +592,8 @@
     let stagedChatFile = null;
     let stagedChatFileType = null; // 'image' | 'video' | 'audio' | 'document'
 
-    /* Subject lists match the student portal folders exactly */
-    const localSubjects = {
-      primary: ["English", "Chichewa", "Mathematics", "Science & Technology", "Social Studies", "Agriculture", "Bible Knowledge", "Life Skills"],
-      secondary: ["English", "Bible Knowledge", "Biology", "Physics", "Chemistry", "Agriculture", "Mathematics", "Computer Studies", "Business Studies", "Chichewa"],
-      tertiary: ["Computer Engineering", "Advanced Calculus", "Data Structures", "Business Management", "Medicine & Health", "Education"]
-    };
-
-    const localClasses = {
-      primary: ['Standard 1','Standard 2','Standard 3','Standard 4','Standard 5','Standard 6','Standard 7','Standard 8'],
-      secondary: ['Form 1','Form 2','Form 3','Form 4'],
-      tertiary: ['Year 1','Year 2','Year 3','Year 4']
-    };
-
-    function adaptFormAllocations() {
-      const lvl = document.getElementById('bookLevel').value;
-      
-      const classSelect = document.getElementById('bookClass');
-      classSelect.innerHTML = localClasses[lvl].map(c => `<option value="${c}">${c}</option>`).join('');
-
-      const subjSelect = document.getElementById('bookSubject');
-      subjSelect.innerHTML = localSubjects[lvl].map(s => `<option value="${s}">${s}</option>`).join('');
-    }
-
+    const localSubjects = { Junior: ["English","Chichewa","Mathematics","Science & Technology","Social Studies","Agriculture","Bible Knowledge","Life Skills","Biology","Physics","Chemistry","Computer Studies"], Senior: ["English","Bible Knowledge","Biology","Physics","Chemistry","Agriculture","Mathematics","Computer Studies","Business Studies","Chichewa"] };
+    function adaptFormAllocations() {}
     function toggleUploadMode() {
       const mode = document.getElementById('uploadMode').value;
       const icon = document.getElementById('uploadBoxIcon');
@@ -679,66 +619,30 @@
       }
     }
 
-    function handleFileSelection(e) {
-      const files = Array.from(e.target.files);
-      if(files.length === 0) return;
-      const file = files[0];
-      selectedFilesQueue = [file];
-
-      // Auto-detect subject + type from the filename itself (single-file mode has no folder context)
-      const level = document.getElementById('bookLevel').value;
-      const knownSubjects = localSubjects[level] || [];
-      file.detectedSubject = matchSubjectName(file.name, knownSubjects);
-      file.detectedType = detectTypeFromFile(file);
-      file.detectedClass = detectClassFromName(file.name, level);
-
-      let info = `📄 File Verified: ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
-      if (file.detectedSubject || file.detectedType || file.detectedClass) {
-        const tags = [file.detectedClass, file.detectedSubject, file.detectedType].filter(Boolean).join(' • ');
-        info += ` — 🎯 Detected: ${tags}`;
-      }
-      displayFileIndicator(info);
-
-      if(!document.getElementById('bookTitle').value.trim()) {
-        document.getElementById('bookTitle').value = file.name.replace(/\.[^/.]+$/, "");
-      }
+    function selectedResourceType(){return document.getElementById("bookCategory").value==="Past Papers"?"Past Paper":"Book";}
+    function handleFileSelection(e){
+      const file=(Array.from(e.target.files||[]))[0];if(!file)return;selectedFilesQueue=[file];
+      const level=document.getElementById("bookLevel").value;
+      file.detectedSubject=matchSubjectName(file.name,localSubjects[level]||[])||"Uncategorized";file.detectedType=selectedResourceType();file.detectedClass="All";
+      file.crestUploadFolder="resources/"+level.toLowerCase()+"/"+(file.detectedType==="Past Paper"?"past-papers":"books")+"/"+file.detectedSubject.toLowerCase().replace(/[^a-z0-9]+/g,"-");
+      displayFileIndicator("📄 "+file.name+" · "+level+" · "+document.getElementById("bookCategory").value+" · "+file.detectedSubject);
+      document.getElementById("bookTitle").value=file.name.replace(/\.[^/.]+$/,"");
     }
-
-    function handleFolderSelection(e) {
-      const files = Array.from(e.target.files);
-      if (files.length === 0) return;
-      selectedFilesQueue = files.filter(f => !f.name.startsWith('.'));
-
-      // Auto-detect subject + type per file: check the subfolder name FIRST, then fall back
-      // to scanning the filename itself if the folder gave no confident match.
-      const level = document.getElementById('bookLevel').value;
-      const knownSubjects = localSubjects[level] || [];
-      let matchedCount = 0;
-
-      selectedFilesQueue.forEach(f => {
-        const relPath = f.webkitRelativePath || f.name;
-        const parts = relPath.split('/');
-        // parts[0] = root folder name, parts[1] = subfolder (if any) = likely the subject name
-        const subfolderName = parts.length > 2 ? parts[1] : null;
-
-        let subj = subfolderName ? matchSubjectName(subfolderName, knownSubjects) : null;
-        if (!subj) subj = matchSubjectName(f.name, knownSubjects); // fall back: scan the filename
-
-        f.detectedSubject = subj;
-        if (f.detectedSubject) matchedCount++;
-
-        f.detectedType = detectTypeFromFile(f);
-        f.detectedClass = detectClassFromName(relPath, level);
+    function handleFolderSelection(e){
+      const files=Array.from(e.target.files||[]).filter(f=>!f.name.startsWith("."));if(!files.length)return;selectedFilesQueue=files;
+      const level=document.getElementById("bookLevel").value,category=document.getElementById("bookCategory").value,known=localSubjects[level]||[];let matched=0;
+      selectedFilesQueue.forEach(file=>{
+        const parts=String(file.webkitRelativePath||file.name).split("/").filter(Boolean),folder=parts.length>2?parts[1]:"";
+        file.detectedSubject=(folder&&matchSubjectName(folder,known))||matchSubjectName(file.name,known)||"Uncategorized";
+        file.detectedType=selectedResourceType();file.detectedClass="All";
+        const subjectPath=parts.length>2?parts.slice(1,-1):[file.detectedSubject];
+        file.crestUploadFolder="resources/"+level.toLowerCase()+"/"+(category==="Past Papers"?"past-papers":"books")+"/"+subjectPath.map(x=>x.toLowerCase().replace(/[^a-z0-9]+/g,"-")).filter(Boolean).join("/");
+        if(file.detectedSubject!=="Uncategorized")matched++;
       });
-
-      const totalSize = selectedFilesQueue.reduce((acc, f) => acc + f.size, 0);
-      let summary = `📁 Verified Cluster: ${selectedFilesQueue.length} files detected (${(totalSize / (1024 * 1024)).toFixed(2)} MB)`;
-      if (matchedCount > 0) {
-        summary += ` — 🎯 ${matchedCount} auto-sorted by subject`;
-      }
-      displayFileIndicator(summary);
+      const size=selectedFilesQueue.reduce((n,f)=>n+f.size,0);
+      displayFileIndicator("📁 "+files.length+" files · "+(size/1048576).toFixed(1)+" MB · "+matched+" sorted by subject folder · "+level+" "+category);
+      document.getElementById("bookTitle").value="";
     }
-
     // Matches a folder OR file name (e.g. "Biology", "Biology_PastPaper_2023.pdf") to the closest known subject
     function matchSubjectName(rawName, knownSubjects) {
       const clean = rawName.trim().toLowerCase().replace(/[\s_\-\.]+/g, '');
@@ -3355,7 +3259,7 @@ window.crestVideoAdminList=async function(){
   <script src="admin-dashboard.js?v=7"></script>
   <script src="admin-dashboard-cards.js?v=1"></script>
   <script src="profile-pictures.js?v=1"></script>
-  <script src="admin-upload-manager.js?v=9"></script>
+  <script src="admin-upload-manager.js?v=10"></script>
   <script src="large-resource-upload.js?v=9"></script>
 </body>
 </html>
