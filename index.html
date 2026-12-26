@@ -2692,6 +2692,13 @@
       if (!studentSession) return;
       try {
         const books = (await rpc('get_books', { p_token: myToken() })) || [];
+        for (const book of books) {
+          const bucket = book.storageBucket || book.storage_bucket, path = book.storagePath || book.storage_path;
+          if (bucket && path && !safeUrl(book.link)) {
+            try { book.link = await studentPrivateUrl(bucket, path); }
+            catch (e) { console.warn('Could not create a book download link', book.title, e); }
+          }
+        }
         try { localStorage.setItem('crestCatalogCache', JSON.stringify(books)); } catch (e) {}
         rebuildResources(books);
       } catch (e) { console.error('Catalog load failed', e); if (/session/i.test(e.message)) validateSession(); }
