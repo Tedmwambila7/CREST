@@ -2161,7 +2161,7 @@
             endpoint,retryDelays:[0,3000,5000,10000,20000,30000],
             // Send the Supabase signed-upload token as a normal TUS request header.
             // Keeping it in the headers map avoids request-hook timing/CORS inconsistencies.
-            headers:{apikey:SUPABASE_KEY,'x-signature':token},
+            headers:{authorization:'Bearer '+SUPABASE_KEY,apikey:SUPABASE_KEY,'x-signature':token},
             // Create the TUS session first, then PATCH chunks so progress events
             // report transferred bytes from the very first data request.
             uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
