@@ -3,7 +3,7 @@
   if (window.CrestUploadManager) return;
   var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
   var active=new Map(), tusLoading=null;
-  function relativeFolder(file){var p=String(file.webkitRelativePath||'').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}
+  function relativeFolder(file){if(file.crestUploadFolder)return String(file.crestUploadFolder).split('/').filter(Boolean).map(safeName).join('/');var p=String(file.webkitRelativePath||'').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}
   function ticketKey(file){return 'crest-upload-ticket-v4:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
   function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
   function mime(file){
@@ -144,15 +144,16 @@
       if(!Array.isArray(initial))throw new Error('The existing book catalogue could not be verified. Upload stopped to protect it.');
       initial.forEach(function(book){var k=bookDuplicateKey(book);if(k)reserved.add(k);});
       var mode=document.getElementById('uploadMode').value,titleInput=document.getElementById('bookTitle').value.trim();
-      var level=document.getElementById('bookLevel').value,className=document.getElementById('bookClass').value;
-      var subject=document.getElementById('bookSubject').value,type=document.getElementById('bookType').value;
+      var level=document.getElementById('bookLevel').value,className='All';
+      var category=document.getElementById('bookCategory').value;
+      var subject='Uncategorized',type=category==='Past Papers'?'Past Paper':'Book';
       var syllabus=document.getElementById('bookSyllabus').value,description=document.getElementById('bookDesc').value.trim();
       async function worker(){
         while(true){
           var i=cursor++;if(i>=files.length)return;
           var f=files[i],title=mode==='folder'?f.name.replace(/\.[^/.]+$/,''):(titleInput||f.name.replace(/\.[^/.]+$/,''));
-          var subj=f.detectedSubject||subject,kind=f.detectedType||type,cls=f.detectedClass||className;
-          var candidate={title:title,fileName:f.name,level:level,className:cls,subject:subj,type:kind};
+          var subj=f.detectedSubject||subject,kind=type,cls='All';
+          var candidate={title:title,fileName:f.name,level:level,className:cls,subject:subj,type:kind,category:category};
           var duplicate=bookDuplicateKey(candidate);
           if(duplicate&&reserved.has(duplicate)){
             skipped++;progressByFile[i]=f.size;completedFiles++;refreshDeploymentProgress('Skipping duplicate files');
@@ -168,7 +169,7 @@
               progressByFile[i]=Math.min(f.size,Number(l)||0);
               refreshDeploymentProgress('Uploading '+f.name+' ('+(i+1)+' of '+files.length+')');
             });
-            var node={title:title,fileName:f.name,fileSize:f.size,level:level,className:cls,subject:subj,type:kind,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
+            var node={title:title,fileName:f.name,fileSize:f.size,level:level,className:cls,subject:subj,type:kind,category:category,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
             var thisStored=stored;
             var saveTask=saveChain.catch(function(){}).then(async function(){
               var live=await rpc('get_books',{p_key:adminKey()});
