@@ -51,10 +51,13 @@ async function uploadBook(file){
   if(bookAlreadyExists(catalog,candidate)){showStatus('Skipped: this book already exists in the selected level, class, subject and category.','success');return;}
   await loadTus();showProgress(file.name,0,'Requesting a secure upload token…');
   signed=await edgeAction('large-upload-url',{name:file.name});
+  const uploadToken=typeof signed.token==='string'?signed.token.trim():'';
+  if(!signed.path||!signed.path.startsWith('published/large-resources/')||signed.bucket!==BUCKET)throw new Error('Supabase returned an invalid upload destination. Please retry.');
+  if(!uploadToken||uploadToken.split('.').length!==3||uploadToken.split('.').some(part=>!part))throw new Error('Supabase returned an invalid signed upload token. Please retry; no file data was sent.');
   const ref=new URL(SUPABASE_URL).hostname.split('.')[0],endpoint='https://'+ref+'.storage.supabase.co/storage/v1/upload/resumable';
   showStatus('Uploading '+file.name+' to Supabase Storage…','success');
   await new Promise((resolve,reject)=>{
-   const up=new window.tus.Upload(file,{endpoint,retryDelays:[0,3000,5000,10000,20000],headers:{apikey:SUPABASE_KEY,'x-signature':signed.token},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+   const up=new window.tus.Upload(file,{endpoint,retryDelays:[0,3000,5000,10000,20000],headers:{apikey:SUPABASE_KEY,'x-signature':uploadToken},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
     metadata:{bucketName:BUCKET,objectName:signed.path,contentType:file.type||(/\.zip$/i.test(file.name)?'application/zip':'application/pdf'),cacheControl:'3600'},
     onProgress:(sent,total)=>showProgress(file.name,total?sent/total*100:0,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB uploaded'),
     onError:reject,onSuccess:()=>{uploaded=true;resolve();}
