@@ -2154,7 +2154,7 @@
       const token=String(signed.token||'').trim();
       if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))throw new Error('Supabase returned an invalid signed upload token. Upload stopped before transferring the file. Refresh and retry.');
       if(signed.bucket!==QU_LARGE_BUCKET||!signed.path)throw new Error('Supabase returned incomplete upload details. Please retry.');
-      const ref=new URL(SUPABASE_URL).hostname.split('.')[0],endpoint='https://'+ref+'.storage.supabase.co/storage/v1/upload/resumable';
+      const endpoint=SUPABASE_URL.replace(/\/+$/,'')+'/storage/v1/upload/resumable';
       try{
         await new Promise((ok,no)=>{
           const up=new window.tus.Upload(file,{
