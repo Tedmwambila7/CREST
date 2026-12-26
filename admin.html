@@ -946,6 +946,10 @@
     }
 
     async function executeResourceCloudDeployment() {
+      // Always delegate to the progress-enabled uploader loaded at the end of this page.
+      if (typeof window.executeResourceCloudDeploymentWithProgress === 'function') {
+        return window.executeResourceCloudDeploymentWithProgress();
+      }
       const titleInput = document.getElementById('bookTitle').value.trim();
       const level = document.getElementById('bookLevel').value;
       const className = document.getElementById('bookClass').value;
