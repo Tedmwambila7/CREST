@@ -88,7 +88,7 @@
     fill.style.width=n+'%';
     info.textContent=detail||'';
   }
-  window.executeResourceCloudDeployment=async function(){
+  window.executeResourceCloudDeploymentWithProgress=async function(){
     var files=Array.isArray(selectedFilesQueue)?selectedFilesQueue.slice():[],button=document.getElementById('submitBtn');
     if(!files.length){showStatus('Select one file or a folder before starting the upload.','danger');return;}
     if(files.some(function(f){return f.size>MAX_BYTES;})){showStatus('One or more files exceed 200 MB. No upload was started.','danger');return;}
