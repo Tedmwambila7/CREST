@@ -74,11 +74,35 @@
   window.CrestUploadManager={upload:upload,remove:remove,cancel:function(){active.forEach(function(u){try{u.abort(true);}catch(_){}});active.clear();},maxBytes:MAX_BYTES,bucket:BUCKET};
   window.uploadNormalFileWithProgress=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,l,t,s);});};
   window.quUploadLargeToSupabase=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,(l/1048576).toFixed(1)+' / '+(t/1048576).toFixed(1)+' MB · '+s+' MB/s · Resumable');});};
+  function deploymentProgress(label,pct,detail){
+    var panel=document.getElementById('normalUploadProgress');
+    var name=document.getElementById('normalUploadProgressLabel');
+    var value=document.getElementById('normalUploadPercent');
+    var fill=document.getElementById('normalUploadProgressFill');
+    var info=document.getElementById('normalUploadProgressDetail');
+    if(!panel||!name||!value||!fill||!info)return;
+    var n=Math.max(0,Math.min(100,Math.round(Number(pct)||0)));
+    panel.style.display='block';
+    name.textContent=label;
+    value.textContent=n+'%';
+    fill.style.width=n+'%';
+    info.textContent=detail||'';
+  }
   window.executeResourceCloudDeployment=async function(){
     var files=Array.isArray(selectedFilesQueue)?selectedFilesQueue.slice():[],button=document.getElementById('submitBtn');
     if(!files.length){showStatus('Select one file or a folder before starting the upload.','danger');return;}
     if(files.some(function(f){return f.size>MAX_BYTES;})){showStatus('One or more files exceed 200 MB. No upload was started.','danger');return;}
     if(button)button.disabled=true;
+    var totalBytes=files.reduce(function(sum,file){return sum+file.size;},0);
+    var progressByFile=new Array(files.length).fill(0);
+    var completedFiles=0;
+    function refreshDeploymentProgress(label){
+      var sent=progressByFile.reduce(function(sum,n){return sum+n;},0);
+      var percent=totalBytes?sent/totalBytes*100:0;
+      deploymentProgress(label||'Uploading resources',percent,
+        (sent/1048576).toFixed(1)+' / '+(totalBytes/1048576).toFixed(1)+' MB transferred · '+completedFiles+' of '+files.length+' files processed');
+    }
+    deploymentProgress('Starting deployment…',0,'0% · '+files.length+' file(s) selected · checking catalogue and preparing secure upload');
     var uploaded=0,skipped=0,failed=[],cursor=0,saveChain=Promise.resolve(),reserved=new Set();
     try{
       var initial=await rpc('get_books',{p_key:adminKey()});
@@ -95,12 +119,20 @@
           var subj=f.detectedSubject||subject,kind=f.detectedType||type,cls=f.detectedClass||className;
           var candidate={title:title,fileName:f.name,level:level,className:cls,subject:subj,type:kind};
           var duplicate=bookDuplicateKey(candidate);
-          if(duplicate&&reserved.has(duplicate)){skipped++;continue;}
+          if(duplicate&&reserved.has(duplicate)){
+            skipped++;progressByFile[i]=f.size;completedFiles++;refreshDeploymentProgress('Skipping duplicate files');
+            continue;
+          }
           if(duplicate)reserved.add(duplicate);
           var stored=null;
           try{
             showStatus('Uploading '+f.name+' ('+(i+1)+' of '+files.length+') · up to five files can upload together.','success');
-            stored=await upload(f,function(p,l,t,s){updateNormalUploadProgress(f.name,p,l,t,s,i+1,files.length);});
+            deploymentProgress('Preparing '+f.name,progressByFile.reduce(function(sum,n){return sum+n;},0)/totalBytes*100,
+              'Secure upload starting · file '+(i+1)+' of '+files.length);
+            stored=await upload(f,function(p,l,t,s){
+              progressByFile[i]=Math.min(f.size,Number(l)||0);
+              refreshDeploymentProgress('Uploading '+f.name+' ('+(i+1)+' of '+files.length+')');
+            });
             var node={title:title,fileName:f.name,fileSize:f.size,level:level,className:cls,subject:subj,type:kind,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
             var thisStored=stored;
             var saveTask=saveChain.catch(function(){}).then(async function(){
@@ -117,6 +149,7 @@
             var didSave=await saveTask;
             stored=null;
             if(didSave)uploaded++;else skipped++;
+            progressByFile[i]=f.size;completedFiles++;refreshDeploymentProgress('Processing uploaded resources');
           }catch(e){
             if(stored&&stored.storagePath){try{await remove(stored.storagePath);}catch(cleanup){console.warn('Upload cleanup failed.',cleanup);}}
             if(duplicate)reserved.delete(duplicate);
@@ -127,7 +160,17 @@
       await Promise.all(Array.from({length:Math.min(5,files.length)},function(){return worker();}));
       showStatus('Upload finished: '+uploaded+' uploaded, '+skipped+' duplicates skipped, '+failed.length+' failed.'+(failed.length?'\n'+failed.join('\n'):''),failed.length?'danger':'success');
       if(uploaded){resetConsoleFormFields();await loadBookList();}
-    }catch(e){showStatus('Upload stopped safely: '+(e.message||String(e)),'danger');}
+      if(!failed.length){
+        deploymentProgress('Deployment complete',100,'100% · '+uploaded+' uploaded · '+skipped+' duplicates skipped');
+      }else{
+        refreshDeploymentProgress('Deployment finished with errors');
+        var info=document.getElementById('normalUploadProgressDetail');
+        if(info)info.textContent+=' · '+failed.length+' file(s) failed; see the status message for details.';
+      }
+    }catch(e){
+      deploymentProgress('Deployment stopped',progressByFile.reduce(function(sum,n){return sum+n;},0)/totalBytes*100,'Upload could not continue: '+(e.message||String(e)));
+      showStatus('Upload stopped safely: '+(e.message||String(e)),'danger');
+    }
     finally{if(button)button.disabled=false;}
   };
 })();
