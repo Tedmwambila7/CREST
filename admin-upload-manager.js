@@ -15,17 +15,48 @@
     if(window.tus&&window.tus.Upload)return Promise.resolve();
     if(tusLoading)return tusLoading;
     tusLoading=new Promise(function(resolve,reject){
-      var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js';
-      s.onload=function(){if(window.tus&&window.tus.Upload)resolve();else reject(new Error('Resumable upload library did not initialize.'));};
-      s.onerror=function(){reject(new Error('Could not load resumable upload support. Check the connection and retry.'));};
-      document.head.appendChild(s);
-    });return tusLoading;
+      var sources=[
+        'https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js',
+        'https://unpkg.com/tus-js-client@4.3.1/dist/tus.min.js'
+      ];
+      function attempt(index){
+        if(window.tus&&window.tus.Upload){resolve();return;}
+        if(index>=sources.length){reject(new Error('Could not load resumable upload support from either download source. Check the connection and retry.'));return;}
+        var s=document.createElement('script');s.src=sources[index];s.async=true;
+        s.onload=function(){if(window.tus&&window.tus.Upload)resolve();else{ s.remove();attempt(index+1); }};
+        s.onerror=function(){s.remove();attempt(index+1);};
+        document.head.appendChild(s);
+      }
+      attempt(0);
+    }).catch(function(error){tusLoading=null;throw error;});
+    return tusLoading;
   }
+  function waitForRetry(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
   async function edge(action,extra){
-    var r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action:action,bucket:BUCKET},extra||{}))});
-    var d=await r.json().catch(function(){return {};});
-    if(!r.ok||d.error)throw new Error(d.error||('Secure storage request failed (HTTP '+r.status+').'));
-    return d;
+    var url=SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-file-storage';
+    var body=JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action:action,bucket:BUCKET},extra||{}));
+    var delays=[1000,2500,5000];
+    var lastError=null;
+    for(var attempt=0;attempt<4;attempt++){
+      var controller=typeof AbortController!=='undefined'?new AbortController():null;
+      var timeout=controller?setTimeout(function(){controller.abort();},25000):null;
+      try{
+        var r=await fetch(url,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:body,signal:controller?controller.signal:undefined});
+        if(timeout)clearTimeout(timeout);
+        var raw=await r.text(),d={};
+        try{d=raw?JSON.parse(raw):{};}catch(_){}
+        if(r.ok&&!d.error)return d;
+        var serverError=d.error||('Secure storage request failed (HTTP '+r.status+').');
+        if((r.status===429||r.status>=500)&&attempt<3){lastError=new Error(serverError);await waitForRetry(delays[attempt]);continue;}
+        throw new Error(serverError);
+      }catch(error){
+        if(timeout)clearTimeout(timeout);
+        if(error&&error.message&&/^Secure storage request failed|^Administrator session is invalid|^Only administrators|^Files must be|^The file name|^The selected folder|^Learning resources/.test(error.message))throw error;
+        lastError=error;
+        if(attempt<3){await waitForRetry(delays[attempt]);continue;}
+      }
+    }
+    throw new Error('Could not reach the CREST secure upload service after 4 attempts. '+String(lastError&&lastError.message||'Network connection failed')+'. Your file has not started transferring; please retry when the connection is stable.');
   }
   async function ticket(file){
     var key=ticketKey(file);
