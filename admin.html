@@ -2159,7 +2159,13 @@
 
       quBusy = true; document.getElementById('quGo').disabled = true;
       let failed = [], saved = 0, skipped = 0, cursor = 0;
-      const initialCatalog = await quReadCatalogStrict();
+      let initialCatalog;
+      try { initialCatalog = await quReadCatalogStrict(); }
+      catch (catalogError) {
+        quBusy = false; document.getElementById('quGo').disabled = false;
+        quStatus(catalogError.message || 'Could not verify the book catalogue. Upload stopped.', '#f59e0b');
+        return;
+      }
       const reservedKeys = new Set((Array.isArray(initialCatalog) ? initialCatalog : []).map(bookDuplicateKey).filter(Boolean));
       // Reserve names before network work so parallel workers cannot upload the same book twice.
       let saveQueue = Promise.resolve();
