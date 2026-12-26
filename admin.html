@@ -2143,6 +2143,11 @@
         Math.round(f ? f.progress : percent) + '% · ' + (speed || 'Uploading');
     }
 
+    const QU_SUPABASE_THRESHOLD=10*1024*1024, QU_LARGE_BUCKET='crest-lesson-media';
+    async function quLoadTus(){if(window.tus&&window.tus.Upload)return;await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js';x.onload=ok;x.onerror=()=>no(new Error('Could not load resumable upload support.'));document.head.appendChild(x);});if(!window.tus||!window.tus.Upload)throw new Error('Resumable upload support unavailable.');}
+    async function quLargeStorageAction(action,extra){const r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action,bucket:QU_LARGE_BUCKET},extra||{}))});const d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||'Secure storage request failed ('+r.status+').');return d;}
+    async function quUploadLargeToSupabase(file,onProgress){const ext=(file.name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';if(!['pdf','zip'].includes(ext))throw new Error('Files larger than 10 MB must be PDF or ZIP.');await quLoadTus();const signed=await quLargeStorageAction('large-upload-url',{name:file.name});const ref=new URL(SUPABASE_URL).hostname.split('.')[0],endpoint='https://'+ref+'.storage.supabase.co/storage/v1/upload/resumable';try{await new Promise((ok,no)=>{const up=new window.tus.Upload(file,{endpoint,retryDelays:[0,3000,5000,10000,20000],headers:{apikey:SUPABASE_KEY,'x-signature':signed.token},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,metadata:{bucketName:QU_LARGE_BUCKET,objectName:signed.path,contentType:file.type||(ext==='zip'?'application/zip':'application/pdf'),cacheControl:'3600'},onProgress:(sent,total)=>onProgress(total?sent/total*100:0,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB • Supabase resumable'),onError:no,onSuccess:ok});up.start();});return {storageBucket:QU_LARGE_BUCKET,storagePath:signed.path};}catch(e){try{await quLargeStorageAction('delete',{path:signed.path});}catch(cleanup){console.warn('Quick Upload cleanup failed.',cleanup);}throw e;}}
+    async function quReadCatalogStrict(){if(!adminKey())throw new Error('Administrator session expired. Sign in again.');const books=await rpc('get_books',{p_key:adminKey()});if(!Array.isArray(books))throw new Error('Could not verify the catalogue; upload stopped to protect existing books.');return books;}
     async function quUpload() {
       if (quBusy) return;
       const level = document.getElementById('quLevel').value, className = document.getElementById('quClass').value;
@@ -2154,14 +2159,13 @@
 
       quBusy = true; document.getElementById('quGo').disabled = true;
       let failed = [], saved = 0, skipped = 0, cursor = 0;
-      const initialCatalog = await getBooks();
+      const initialCatalog = await quReadCatalogStrict();
       const reservedKeys = new Set((Array.isArray(initialCatalog) ? initialCatalog : []).map(bookDuplicateKey).filter(Boolean));
       // Reserve names before network work so parallel workers cannot upload the same book twice.
       let saveQueue = Promise.resolve();
       const persistOne = async (entry, item, index) => {
         const task = saveQueue.catch(() => {}).then(async () => {
-          const live = await rpc('get_books', { p_key: adminKey() });
-          if (!Array.isArray(live)) throw new Error('Could not read the current catalogue');
+          const live = await quReadCatalogStrict();
           await saveBooks(live.concat([entry]));
           saved++;
           item.done = true; item.progress = 100;
@@ -2177,7 +2181,7 @@
           const position = cursor++;
           if (position >= todo.length) return;
           const f = todo[position], index = quFiles.indexOf(f);
-          let duplicateKey = '';
+          let duplicateKey = '', uploadedStoragePath = '';
           try {
             const chosenName = String(f.fileName || f.file.name).trim();
             if (!chosenName || /[\\/]/.test(chosenName)) throw new Error('enter a valid file name without folder separators');
@@ -2196,22 +2200,15 @@
             }
             if (duplicateKey) reservedKeys.add(duplicateKey);
             f.progress = 0;
-            quUpdateFileProgress(index, 0, 'Connecting to Cloudinary…');
-            quSetProgress(finalName, 0, 'Connecting to Cloudinary…', true);
-            quStatus('Starting upload for ' + finalName + '…', '#38bdf8');
-            const data = await quUploadFileWithProgress(uploadFile, finalName, (percent, speed) => {
-              quUpdateFileProgress(index, percent, speed);
-              quSetProgress(finalName, percent, speed, true);
-            });
-            quUpdateFileProgress(index, 100, 'Upload complete · saving');
-            const entry = {
-              title: finalName.replace(/\.[^/.]+$/, ''), fileName: finalName,
-              level: level, className: className, subject: f.subject, type: type, fileSize: f.file.size,
-              syllabus: 'National', description: 'Quick upload', link: data.secure_url,
-              timestamp: new Date().toISOString()
-            };
-            await persistOne(entry, f, index);
+            const useSupabase=uploadFile.size>QU_SUPABASE_THRESHOLD, route=useSupabase?'Supabase resumable storage':'Cloudinary';
+            quUpdateFileProgress(index,0,'Connecting to '+route+'…');quSetProgress(finalName,0,'Connecting to '+route+'…',true);quStatus('Starting '+(useSupabase?'large-file':'standard')+' upload for '+finalName+'…','#38bdf8');
+            let storage=null,data=null;const progress=(percent,speed)=>{quUpdateFileProgress(index,percent,speed);quSetProgress(finalName,percent,speed,true);};
+            if(useSupabase){storage=await quUploadLargeToSupabase(uploadFile,progress);uploadedStoragePath=storage.storagePath;}else{data=await quUploadFileWithProgress(uploadFile,finalName,progress);}
+            quUpdateFileProgress(index,100,'Upload complete · saving');
+            const entry={title:finalName.replace(/\.[^/.]+$/,''),fileName:finalName,level,className,subject:f.subject,type,fileSize:f.file.size,syllabus:'National',description:'Quick upload',link:data?data.secure_url:'',...(storage||{}),timestamp:new Date().toISOString()};
+            await persistOne(entry,f,index);uploadedStoragePath='';
           } catch (e) {
+            if(uploadedStoragePath){try{await quLargeStorageAction('delete',{path:uploadedStoragePath});}catch(cleanup){console.warn('Quick Upload cleanup failed.',cleanup);}}
             if (duplicateKey) reservedKeys.delete(duplicateKey);
             failed.push(f.file.name + ' — ' + e.message);
             quUpdateFileProgress(index, f.progress || 0, 'Failed: ' + e.message);
