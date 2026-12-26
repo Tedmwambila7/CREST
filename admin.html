@@ -2143,46 +2143,17 @@
         Math.round(f ? f.progress : percent) + '% · ' + (speed || 'Uploading');
     }
 
-    const QU_SUPABASE_THRESHOLD=0, QU_LARGE_BUCKET='crest-lesson-media';
-    async function quLoadTus(){if(window.tus&&window.tus.Upload)return;await new Promise((ok,no)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js';x.onload=ok;x.onerror=()=>no(new Error('Could not load resumable upload support.'));document.head.appendChild(x);});if(!window.tus||!window.tus.Upload)throw new Error('Resumable upload support unavailable.');}
-    async function quLargeStorageAction(action,extra){const r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action,bucket:QU_LARGE_BUCKET},extra||{}))});const d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||'Secure storage request failed ('+r.status+').');return d;}
+    const QU_SUPABASE_THRESHOLD=0;
     async function quUploadLargeToSupabase(file,onProgress){
-      const ext=(file.name.match(/\.([^.]+)$/)||[])[1]?.toLowerCase()||'';
-      if(!['pdf','zip'].includes(ext))throw new Error('Files larger than 10 MB must be PDF or ZIP.');
-      await quLoadTus();
-      const signed=await quLargeStorageAction('large-upload-url',{name:file.name});
-      const token=String(signed.token||'').trim();
-      if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token))throw new Error('Supabase returned an invalid signed upload token. Upload stopped before transferring the file. Refresh and retry.');
-      if(signed.bucket!==QU_LARGE_BUCKET||!signed.path)throw new Error('Supabase returned incomplete upload details. Please retry.');
-      const endpoint=SUPABASE_URL.replace(/\/+$/,'')+'/storage/v1/upload/resumable';
-      try{
-        await new Promise((ok,no)=>{
-          const up=new window.tus.Upload(file,{
-            endpoint,retryDelays:[0,3000,5000,10000,20000,30000],
-            // Send the Supabase signed-upload token as a normal TUS request header.
-            // Keeping it in the headers map avoids request-hook timing/CORS inconsistencies.
-            headers:{authorization:'Bearer '+SUPABASE_KEY,apikey:SUPABASE_KEY,'x-signature':token},
-            // Create the TUS session first, then PATCH chunks so progress events
-            // report transferred bytes from the very first data request.
-            uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
-            metadata:{bucketName:QU_LARGE_BUCKET,objectName:signed.path,contentType:file.type||(ext==='zip'?'application/zip':'application/pdf'),cacheControl:'3600'},
-            onProgress:(sent,total)=>onProgress(total?sent/total*100:0,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB • Supabase resumable'),
-            onError:(error)=>{
-              const xhr=error&&error.originalResponse&&error.originalResponse.getUnderlyingObject?error.originalResponse.getUnderlyingObject():error&&error.originalResponse;
-              const status=xhr&&xhr.status?('HTTP '+xhr.status):'';
-              let detail=xhr&&(xhr.responseText||xhr.response);
-              if(typeof detail==='string'){try{const parsed=JSON.parse(detail);detail=parsed.message||parsed.error||detail;}catch(_){}}
-              no(new Error((status?status+': ':'')+(detail||error&&error.message||'Network error while starting the resumable upload. Check the connection and retry.')));
-            },
-            onSuccess:ok
-          });
-          up.start();
-        });
-        return {storageBucket:QU_LARGE_BUCKET,storagePath:signed.path};
-      }catch(e){
-        try{await quLargeStorageAction('delete',{path:signed.path});}catch(cleanup){console.warn('Quick Upload cleanup failed.',cleanup);}
-        throw e;
-      }
+      if(!window.CrestUploadManager||typeof window.CrestUploadManager.upload!=='function')throw new Error('The shared CREST upload manager is unavailable. Refresh the administrator page and retry.');
+      const result=await window.CrestUploadManager.upload(file,function(percent,sent,total,speed){
+        if(typeof onProgress==='function')onProgress(percent,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB · '+speed+' MB/s · Resumable');
+      });
+      return result;
+    }
+    async function quDeleteSupabaseUpload(path){
+      if(window.CrestUploadManager&&window.CrestUploadManager.remove)return window.CrestUploadManager.remove(path);
+      throw new Error('The shared storage cleanup service is unavailable.');
     }
     async function quReadCatalogStrict(){if(!adminKey())throw new Error('Administrator session expired. Sign in again.');const books=await rpc('get_books',{p_key:adminKey()});if(!Array.isArray(books))throw new Error('Could not verify the catalogue; upload stopped to protect existing books.');return books;}
     async function quUpload() {
@@ -2251,7 +2222,7 @@
             const entry={title:finalName.replace(/\.[^/.]+$/,''),fileName:finalName,level,className,subject:f.subject,type,fileSize:f.file.size,syllabus:'National',description:'Quick upload',link:data?data.secure_url:'',...(storage||{}),timestamp:new Date().toISOString()};
             await persistOne(entry,f,index);uploadedStoragePath='';
           } catch (e) {
-            if(uploadedStoragePath){try{await quLargeStorageAction('delete',{path:uploadedStoragePath});}catch(cleanup){console.warn('Quick Upload cleanup failed.',cleanup);}}
+            if(uploadedStoragePath){try{await quDeleteSupabaseUpload(uploadedStoragePath);}catch(cleanup){console.warn('Quick Upload cleanup failed.',cleanup);}}
             if (duplicateKey) reservedKeys.delete(duplicateKey);
             failed.push(f.file.name + ' — ' + e.message);
             quUpdateFileProgress(index, f.progress || 0, 'Failed: ' + e.message);
