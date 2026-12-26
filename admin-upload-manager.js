@@ -77,27 +77,53 @@
     var files=Array.isArray(selectedFilesQueue)?selectedFilesQueue.slice():[],button=document.getElementById('submitBtn');
     if(!files.length){showStatus('Select one file or a folder before starting the upload.','danger');return;}
     if(files.some(function(f){return f.size>MAX_BYTES;})){showStatus('One or more files exceed 200 MB. No upload was started.','danger');return;}
-    if(button)button.disabled=true;var uploaded=0,skipped=0,failed=[];
+    if(button)button.disabled=true;
+    var uploaded=0,skipped=0,failed=[],cursor=0,saveChain=Promise.resolve(),reserved=new Set();
     try{
-      var catalog=await rpc('get_books',{p_key:adminKey()});
-      if(!Array.isArray(catalog))throw new Error('The existing book catalogue could not be verified. Upload stopped to protect it.');
+      var initial=await rpc('get_books',{p_key:adminKey()});
+      if(!Array.isArray(initial))throw new Error('The existing book catalogue could not be verified. Upload stopped to protect it.');
+      initial.forEach(function(book){var k=bookDuplicateKey(book);if(k)reserved.add(k);});
       var mode=document.getElementById('uploadMode').value,titleInput=document.getElementById('bookTitle').value.trim();
       var level=document.getElementById('bookLevel').value,className=document.getElementById('bookClass').value;
       var subject=document.getElementById('bookSubject').value,type=document.getElementById('bookType').value;
       var syllabus=document.getElementById('bookSyllabus').value,description=document.getElementById('bookDesc').value.trim();
-      for(var i=0;i<files.length;i++){
-        var f=files[i],title=mode==='folder'?f.name.replace(/\.[^/.]+$/,''):(titleInput||f.name.replace(/\.[^/.]+$/,''));
-        var subj=f.detectedSubject||subject,kind=f.detectedType||type,cls=f.detectedClass||className;
-        var candidate={title:title,fileName:f.name,level:level,className:cls,subject:subj,type:kind};
-        if(bookAlreadyExists(catalog,candidate)){skipped++;continue;}
-        var stored=null;
-        try{
-          showStatus('Uploading '+f.name+' ('+(i+1)+' of '+files.length+')…','success');
-          stored=await upload(f,function(p,l,t,s){updateNormalUploadProgress(f.name,p,l,t,s,i+1,files.length);});
-          var node={title:title,fileName:f.name,fileSize:f.size,level:level,className:cls,subject:subj,type:kind,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
-          var next=catalog.concat([node]);await saveBooks(next);catalog=next;uploaded++;
-        }catch(e){if(stored&&stored.storagePath){try{await remove(stored.storagePath);}catch(cleanup){console.warn('Upload cleanup failed.',cleanup);}}failed.push(f.name+': '+(e.message||String(e)));}
+      async function worker(){
+        while(true){
+          var i=cursor++;if(i>=files.length)return;
+          var f=files[i],title=mode==='folder'?f.name.replace(/\.[^/.]+$/,''):(titleInput||f.name.replace(/\.[^/.]+$/,''));
+          var subj=f.detectedSubject||subject,kind=f.detectedType||type,cls=f.detectedClass||className;
+          var candidate={title:title,fileName:f.name,level:level,className:cls,subject:subj,type:kind};
+          var duplicate=bookDuplicateKey(candidate);
+          if(duplicate&&reserved.has(duplicate)){skipped++;continue;}
+          if(duplicate)reserved.add(duplicate);
+          var stored=null;
+          try{
+            showStatus('Uploading '+f.name+' ('+(i+1)+' of '+files.length+') · up to five files can upload together.','success');
+            stored=await upload(f,function(p,l,t,s){updateNormalUploadProgress(f.name,p,l,t,s,i+1,files.length);});
+            var node={title:title,fileName:f.name,fileSize:f.size,level:level,className:cls,subject:subj,type:kind,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
+            var thisStored=stored;
+            var saveTask=saveChain.catch(function(){}).then(async function(){
+              var live=await rpc('get_books',{p_key:adminKey()});
+              if(!Array.isArray(live))throw new Error('Could not verify the catalogue before saving this upload.');
+              if(bookAlreadyExists(live,candidate)){
+                await remove(thisStored.storagePath);
+                return false;
+              }
+              await saveBooks(live.concat([node]));
+              return true;
+            });
+            saveChain=saveTask;
+            var didSave=await saveTask;
+            stored=null;
+            if(didSave)uploaded++;else skipped++;
+          }catch(e){
+            if(stored&&stored.storagePath){try{await remove(stored.storagePath);}catch(cleanup){console.warn('Upload cleanup failed.',cleanup);}}
+            if(duplicate)reserved.delete(duplicate);
+            failed.push(f.name+': '+(e.message||String(e)));
+          }
+        }
       }
+      await Promise.all(Array.from({length:Math.min(5,files.length)},function(){return worker();}));
       showStatus('Upload finished: '+uploaded+' uploaded, '+skipped+' duplicates skipped, '+failed.length+' failed.'+(failed.length?'\n'+failed.join('\n'):''),failed.length?'danger':'success');
       if(uploaded){resetConsoleFormFields();await loadBookList();}
     }catch(e){showStatus('Upload stopped safely: '+(e.message||String(e)),'danger');}
