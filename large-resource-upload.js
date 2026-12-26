@@ -14,7 +14,6 @@
   }
   function statusRow(file,state,detail){
     var host=$('largeBookFileStatuses');if(!host)return;
-    var id='f'+Array.prototype.indexOf.call(host.children,host.querySelector('[data-file-key="'+CSS.escape(file.name+'|'+file.size+'|'+(file.webkitRelativePath||'') )+'"]'));
     var key=file.name+'|'+file.size+'|'+(file.webkitRelativePath||'');
     var row=host.querySelector('[data-file-key="'+CSS.escape(key)+'"]');
     if(!row){row=document.createElement('div');row.setAttribute('data-file-key',key);row.style.cssText='padding:8px 10px;border:1px solid rgba(148,163,184,.2);border-radius:9px;font-size:12px';host.appendChild(row);}
