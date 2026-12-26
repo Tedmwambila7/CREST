@@ -2159,8 +2159,10 @@
         await new Promise((ok,no)=>{
           const up=new window.tus.Upload(file,{
             endpoint,retryDelays:[0,3000,5000,10000,20000,30000],
-            headers:{apikey:SUPABASE_KEY,'x-signature':token},
-            uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+            headers:{apikey:SUPABASE_KEY},
+            // Set the signed token once per TUS request; never combine duplicate x-signature headers.
+            onBeforeRequest:(request)=>request.setHeader('x-signature',token),
+            uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
             metadata:{bucketName:QU_LARGE_BUCKET,objectName:signed.path,contentType:file.type||(ext==='zip'?'application/zip':'application/pdf'),cacheControl:'3600'},
             onProgress:(sent,total)=>onProgress(total?sent/total*100:0,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB • Supabase resumable'),
             onError:(error)=>{
