@@ -3979,9 +3979,9 @@ document.addEventListener('DOMContentLoaded',()=>{const b=el('videoLessonCountBa
       const selected=rows.filter(x=>String(x.level||"").toLowerCase()===level.toLowerCase());
       if(!selected.length){list.innerHTML="<p>No "+level+" books or past papers have been published yet.</p>";return;}
       const groups={};
-      selected.forEach(row=>{const cat=row.category||(String(row.type||"").toLowerCase().includes("paper")?"Past Papers":"Books"),sub=row.subject||"Uncategorized";groups[cat]=groups[cat]||{};groups[cat][sub]=groups[cat][sub]||[];groups[cat][sub].push(row);});
+      selected.forEach(row=>{const kind=String(row.type||"").toLowerCase(),cat=row.category||(kind.includes("paper")?"Past Papers":kind==="video lesson"?"Video Lessons":"Books"),sub=row.subject||"Uncategorized";groups[cat]=groups[cat]||{};groups[cat][sub]=groups[cat][sub]||[];groups[cat][sub].push(row);});
       const rowMap=new Map();let html="";
-      ["Books","Past Papers"].forEach(category=>{
+      ["Books","Past Papers","Video Lessons"].forEach(category=>{
         const subjects=groups[category]||{},names=Object.keys(subjects).sort(),count=names.reduce((n,k)=>n+subjects[k].length,0);
         html+="<section style=\"margin-bottom:24px\"><h2 style=\"color:#6ee7b7;font-size:18px;margin-bottom:10px\">"+esc(category)+" <small>("+count+")</small></h2>";
         if(!names.length)html+="<p style=\"color:#94a3b8;font-size:13px\">No "+category.toLowerCase()+" available.</p>";
