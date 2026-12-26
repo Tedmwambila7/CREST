@@ -60,7 +60,10 @@
     var syllabus=$('bookSyllabus').value,description=$('bookDesc').value.trim();
     cancelled=false;setBusy(true);$('largeBookFileStatuses').innerHTML='';
     invalid.forEach(function(x){var p=document.createElement('div');p.textContent='Rejected: '+x;p.style.color='#fb7185';$('largeBookFileStatuses').appendChild(p);});
-    showStatus('Checking the existing book catalogue before uploading '+valid.length+' file(s)…','success');
+    /* Show the progress panel immediately on file selection; catalogue validation is preflight, not transfer. */
+    progress('Starting upload…',0,'0% · '+valid.length+' file(s) selected · preparing secure upload');
+    valid.forEach(function(file){statusRow(file,'PREPARING','Waiting for secure upload to start');});
+    showStatus('Preparing '+valid.length+' selected file(s) for secure upload…','success');
     try{
       var catalog=await rpc('get_books',{p_key:adminKey()});
       if(!Array.isArray(catalog))throw new Error('The existing catalogue could not be verified. Upload stopped safely.');
