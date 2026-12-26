@@ -20,7 +20,6 @@
     row.textContent=(file.webkitRelativePath||file.name)+' — '+state+(detail?' · '+detail:'');
   }
   function mount(){
-    return; // All resource uploads now use the unified Senior/Junior upload form.
     if(!$('normalUploadProgress')||$('largeBookUploadBtn'))return;
     var wrap=document.createElement('div');wrap.id='largeBookUploadPanel';
     wrap.style.cssText='margin-top:18px;padding:16px;border:1px solid rgba(56,189,248,.3);border-radius:14px;background:rgba(14,165,233,.06)';
@@ -57,8 +56,8 @@
     });
     if(!valid.length){showStatus('No eligible files found. '+invalid.join('; '),'danger');return;}
     var totalBytes=valid.reduce(function(n,f){return n+f.size;},0),doneBytes=0,uploaded=0,skipped=0,failed=[];
-    var level=$('bookLevel').value,className=$('bookClass').value,subject=$('bookSubject').value,type=$('bookType').value;
-    var syllabus=$('bookSyllabus').value,description=$('bookDesc').value.trim();
+    var level=$('bookLevel').value,className='All',category=$('bookCategory').value,type=category==='Past Papers'?'Past Paper':'Book';
+    var known=localSubjects[level]||[],syllabus=$('bookSyllabus').value,description=$('bookDesc').value.trim();
     cancelled=false;setBusy(true);$('largeBookFileStatuses').innerHTML='';
     invalid.forEach(function(x){var p=document.createElement('div');p.textContent='Rejected: '+x;p.style.color='#fb7185';$('largeBookFileStatuses').appendChild(p);});
     /* Show the progress panel immediately on file selection; catalogue validation is preflight, not transfer. */
@@ -71,7 +70,11 @@
       for(var i=0;i<valid.length;i++){
         if(cancelled)break;
         var file=valid[i],title=file.name.replace(/\.[^/.]+$/,'');
-        var candidate={title:title,fileName:file.name,level:level,className:className,subject:subject,type:type};
+        var parts=String(file.webkitRelativePath||file.name).split('/').filter(Boolean),folder=parts.length>2?parts[1]:'';
+        var subject=file.detectedSubject||(folder&&matchSubjectName(folder,known))||matchSubjectName(file.name,known)||'Uncategorized';
+        var subjectPath=parts.length>2?parts.slice(1,-1):[subject];
+        file.crestUploadFolder='resources/'+level.toLowerCase()+'/'+(category==='Past Papers'?'past-papers':'books')+'/'+subjectPath.map(function(x){return x.toLowerCase().replace(/[^a-z0-9]+/g,'-');}).filter(Boolean).join('/');
+        var candidate={title:title,fileName:file.name,level:level,className:className,subject:subject,type:type,category:category};
         if(bookAlreadyExists(catalog,candidate)){skipped++;doneBytes+=file.size;statusRow(file,'SKIPPED','Already in catalogue');progress('Checking folder',doneBytes/totalBytes*100,skipped+' skipped · '+uploaded+' uploaded');continue;}
         var stored=null;
         statusRow(file,'WAITING','Queued');
@@ -88,7 +91,7 @@
           if(bookAlreadyExists(live,candidate)){
             await window.CrestUploadManager.remove(stored.storagePath);stored=null;skipped++;statusRow(file,'SKIPPED','Matching book already exists');
           }else{
-            var node={title:title,fileName:file.name,fileSize:file.size,level:level,className:className,subject:subject,type:type,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
+            var node={title:title,fileName:file.name,fileSize:file.size,level:level,className:className,subject:subject,type:type,category:category,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
             await saveBooks(live.concat([node]));stored=null;uploaded++;catalog=live.concat([node]);statusRow(file,'COMPLETE','Uploaded and saved to catalogue');
           }
         }catch(e){
