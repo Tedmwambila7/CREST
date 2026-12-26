@@ -57,7 +57,7 @@ async function uploadBook(file){
   const ref=new URL(SUPABASE_URL).hostname.split('.')[0],endpoint='https://'+ref+'.storage.supabase.co/storage/v1/upload/resumable';
   showStatus('Uploading '+file.name+' to Supabase Storage…','success');
   await new Promise((resolve,reject)=>{
-   const up=new window.tus.Upload(file,{endpoint,retryDelays:[0,3000,5000,10000,20000],headers:{apikey:SUPABASE_KEY,'x-signature':uploadToken},onBeforeRequest:req=>{req.setHeader('apikey',SUPABASE_KEY);req.setHeader('x-signature',uploadToken);},uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
+   const up=new window.tus.Upload(file,{endpoint,retryDelays:[0,3000,5000,10000,20000],headers:{apikey:SUPABASE_KEY,'x-signature':uploadToken},uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,
     metadata:{bucketName:BUCKET,objectName:signed.path,contentType:file.type||(/\.zip$/i.test(file.name)?'application/zip':'application/pdf'),cacheControl:'3600'},
     onProgress:(sent,total)=>showProgress(file.name,total?sent/total*100:0,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB uploaded'),
     onError:reject,onSuccess:()=>{uploaded=true;resolve();}
