@@ -3,7 +3,7 @@
   if (window.CrestUploadManager) return;
   var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
   var active=new Map(), tusLoading=null;
-  function ticketKey(file){return 'crest-upload-ticket-v3:'+encodeURIComponent([file.name,file.size,file.lastModified].join('|')).slice(0,220);}
+  function relativeFolder(file){var p=String(file.webkitRelativePath||'').replace(/\\\\/g,'/').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}\n  function ticketKey(file){return 'crest-upload-ticket-v4:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
   function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
   function mime(file){
     if(file.type)return file.type;
@@ -29,7 +29,7 @@
   async function ticket(file){
     var key=ticketKey(file);
     try{var old=JSON.parse(sessionStorage.getItem(key)||'null');if(old&&old.token&&old.path&&Date.now()-old.createdAt<90*60*1000)return old;}catch(_){}
-    var d=await edge('resource-upload-url',{name:safeName(file.name),size:file.size,contentType:mime(file)});
+    var d=await edge('resource-upload-url',{name:safeName(file.name),size:file.size,contentType:mime(file),folder:relativeFolder(file)});
     var token=String(d.token||'').trim();
     if(!d.path||d.bucket!==BUCKET||token.split('.').length!==3||token.split('.').some(function(x){return !x;}))throw new Error('CREST did not receive a valid signed upload ticket. No file data was sent.');
     var saved={token:token,path:d.path,bucket:d.bucket,createdAt:Date.now()};
