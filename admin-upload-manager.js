@@ -3,7 +3,7 @@
   if (window.CrestUploadManager) return;
   var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
   var active=new Map(), tusLoading=null;
-  function ticketKey(file){return 'crest-upload-ticket:'+encodeURIComponent([file.name,file.size,file.lastModified].join('|')).slice(0,220);}
+  function ticketKey(file){return 'crest-upload-ticket-v3:'+encodeURIComponent([file.name,file.size,file.lastModified].join('|')).slice(0,220);}
   function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
   function mime(file){
     if(file.type)return file.type;
@@ -54,8 +54,8 @@
           endpoint:'https://'+new URL(SUPABASE_URL).hostname.split('.')[0]+'.storage.supabase.co/storage/v1/upload/resumable',
           retryDelays:[0,3000,5000,10000,20000,30000],
           headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'x-signature':t.token},
-          fingerprint:function(file,options){return Promise.resolve('crest-resource:'+file.name+':'+file.size+':'+file.lastModified+':'+options.metadata.objectName);},
-          uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:CHUNK_BYTES,
+          fingerprint:function(file,options){return Promise.resolve('crest-resource-v3:'+file.name+':'+file.size+':'+file.lastModified+':'+options.metadata.objectName);},
+          uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,chunkSize:CHUNK_BYTES,
           metadata:{bucketName:BUCKET,objectName:t.path,contentType:mime(file),cacheControl:'3600'},
           onProgress:function(sent,total){
             var now=Date.now(),elapsed=Math.max(.25,(now-lastAt)/1000),speed=Math.max(0,(sent-last)/1048576/elapsed);last=sent;lastAt=now;
