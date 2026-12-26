@@ -47,20 +47,21 @@
     if(!file.size)return Promise.reject(new Error('The selected file is empty.'));
     if(file.size>MAX_BYTES)return Promise.reject(new Error('The maximum file size is 200 MB.'));
     var key=ticketKey(file);if(active.has(key))return Promise.reject(new Error('This file is already uploading.'));
-    var started=Date.now(),last=0;
+    var started=Date.now(),last=0,lastAt=Date.now();
     return loadTus().then(function(){return ticket(file);}).then(function(t){
       return new Promise(function(resolve,reject){
         var u=new window.tus.Upload(file,{
           endpoint:'https://'+new URL(SUPABASE_URL).hostname.split('.')[0]+'.storage.supabase.co/storage/v1/upload/resumable',
           retryDelays:[0,3000,5000,10000,20000,30000],
           headers:{apikey:SUPABASE_KEY,'x-signature':t.token},
+          fingerprint:function(file,options){return Promise.resolve('crest-resource:'+file.name+':'+file.size+':'+file.lastModified+':'+options.metadata.objectName);},
           uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:CHUNK_BYTES,
           metadata:{bucketName:BUCKET,objectName:t.path,contentType:mime(file),cacheControl:'3600'},
           onProgress:function(sent,total){
-            var elapsed=Math.max(.25,(Date.now()-started)/1000),speed=Math.max(0,(sent-last)/1048576/elapsed);last=sent;
+            var now=Date.now(),elapsed=Math.max(.25,(now-lastAt)/1000),speed=Math.max(0,(sent-last)/1048576/elapsed);last=sent;lastAt=now;
             if(typeof onProgress==='function')onProgress(total?sent/total*100:0,sent,total,speed.toFixed(2));
           },
-          onError:function(e){active.delete(key);reject(new Error(explain(e)));},
+          onError:function(e){active.delete(key);var message=explain(e);if(/invalid compact jws|invalid jwt|unauthorized|accessdenied|HTTP 401|HTTP 403/i.test(message)){try{sessionStorage.removeItem(key);}catch(_){}}reject(new Error(message));},
           onSuccess:function(){active.delete(key);try{sessionStorage.removeItem(key);}catch(_){}if(typeof onProgress==='function')onProgress(100,file.size,file.size,'0.00');resolve({storageBucket:BUCKET,storagePath:t.path,fileSize:file.size});}
         });
         active.set(key,u);
@@ -69,7 +70,7 @@
     });
   }
   async function remove(path){if(path)await edge('delete',{path:path});}
-  window.CrestUploadManager={upload:upload,remove:remove,maxBytes:MAX_BYTES,bucket:BUCKET};
+  window.CrestUploadManager={upload:upload,remove:remove,cancel:function(){active.forEach(function(u){try{u.abort(true);}catch(_){}});active.clear();},maxBytes:MAX_BYTES,bucket:BUCKET};
   window.uploadNormalFileWithProgress=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,l,t,s);});};
   window.quUploadLargeToSupabase=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,(l/1048576).toFixed(1)+' / '+(t/1048576).toFixed(1)+' MB · '+s+' MB/s · Resumable');});};
   window.executeResourceCloudDeployment=async function(){
