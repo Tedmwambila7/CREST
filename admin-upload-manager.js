@@ -1,0 +1,105 @@
+(function () {
+  'use strict';
+  if (window.CrestUploadManager) return;
+  var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
+  var active=new Map(), tusLoading=null;
+  function ticketKey(file){return 'crest-upload-ticket:'+encodeURIComponent([file.name,file.size,file.lastModified].join('|')).slice(0,220);}
+  function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
+  function mime(file){
+    if(file.type)return file.type;
+    var ext=(String(file.name).match(/\.([^.]+)$/)||[])[1];ext=String(ext||'').toLowerCase();
+    return ({pdf:'application/pdf',zip:'application/zip',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm',mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',txt:'text/plain'})[ext]||'application/octet-stream';
+  }
+  function loadTus(){
+    if(window.tus&&window.tus.Upload)return Promise.resolve();
+    if(tusLoading)return tusLoading;
+    tusLoading=new Promise(function(resolve,reject){
+      var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js';
+      s.onload=function(){if(window.tus&&window.tus.Upload)resolve();else reject(new Error('Resumable upload library did not initialize.'));};
+      s.onerror=function(){reject(new Error('Could not load resumable upload support. Check the connection and retry.'));};
+      document.head.appendChild(s);
+    });return tusLoading;
+  }
+  async function edge(action,extra){
+    var r=await fetch(SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action:action,bucket:BUCKET},extra||{}))});
+    var d=await r.json().catch(function(){return {};});
+    if(!r.ok||d.error)throw new Error(d.error||('Secure storage request failed (HTTP '+r.status+').'));
+    return d;
+  }
+  async function ticket(file){
+    var key=ticketKey(file);
+    try{var old=JSON.parse(sessionStorage.getItem(key)||'null');if(old&&old.token&&old.path&&Date.now()-old.createdAt<90*60*1000)return old;}catch(_){}
+    var d=await edge('resource-upload-url',{name:safeName(file.name),size:file.size,contentType:mime(file)});
+    var token=String(d.token||'').trim();
+    if(!d.path||d.bucket!==BUCKET||token.split('.').length!==3||token.split('.').some(function(x){return !x;}))throw new Error('CREST did not receive a valid signed upload ticket. No file data was sent.');
+    var saved={token:token,path:d.path,bucket:d.bucket,createdAt:Date.now()};
+    try{sessionStorage.setItem(key,JSON.stringify(saved));}catch(_){}
+    return saved;
+  }
+  function explain(error){
+    var x=error&&error.originalResponse;if(x&&typeof x.getUnderlyingObject==='function')x=x.getUnderlyingObject();
+    var status=x&&x.status?'HTTP '+x.status+': ':'',body=x&&(x.responseText||x.response);
+    if(typeof body==='string'){try{var j=JSON.parse(body);body=j.message||j.error||j.error_description||body;}catch(_){}}
+    return status+(body||(error&&error.message)||'Upload failed. Check the connection and retry.');
+  }
+  function upload(file,onProgress){
+    if(!(file instanceof File))return Promise.reject(new Error('Choose a valid file.'));
+    if(!file.size)return Promise.reject(new Error('The selected file is empty.'));
+    if(file.size>MAX_BYTES)return Promise.reject(new Error('The maximum file size is 200 MB.'));
+    var key=ticketKey(file);if(active.has(key))return Promise.reject(new Error('This file is already uploading.'));
+    var started=Date.now(),last=0;
+    return loadTus().then(function(){return ticket(file);}).then(function(t){
+      return new Promise(function(resolve,reject){
+        var u=new window.tus.Upload(file,{
+          endpoint:'https://'+new URL(SUPABASE_URL).hostname.split('.')[0]+'.storage.supabase.co/storage/v1/upload/resumable',
+          retryDelays:[0,3000,5000,10000,20000,30000],
+          headers:{apikey:SUPABASE_KEY,'x-signature':t.token},
+          uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:CHUNK_BYTES,
+          metadata:{bucketName:BUCKET,objectName:t.path,contentType:mime(file),cacheControl:'3600'},
+          onProgress:function(sent,total){
+            var elapsed=Math.max(.25,(Date.now()-started)/1000),speed=Math.max(0,(sent-last)/1048576/elapsed);last=sent;
+            if(typeof onProgress==='function')onProgress(total?sent/total*100:0,sent,total,speed.toFixed(2));
+          },
+          onError:function(e){active.delete(key);reject(new Error(explain(e)));},
+          onSuccess:function(){active.delete(key);try{sessionStorage.removeItem(key);}catch(_){}if(typeof onProgress==='function')onProgress(100,file.size,file.size,'0.00');resolve({storageBucket:BUCKET,storagePath:t.path,fileSize:file.size});}
+        });
+        active.set(key,u);
+        u.findPreviousUploads().then(function(previous){if(previous&&previous.length)u.resumeFromPreviousUpload(previous[0]);u.start();}).catch(function(e){active.delete(key);reject(new Error(explain(e)));});
+      });
+    });
+  }
+  async function remove(path){if(path)await edge('delete',{path:path});}
+  window.CrestUploadManager={upload:upload,remove:remove,maxBytes:MAX_BYTES,bucket:BUCKET};
+  window.uploadNormalFileWithProgress=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,l,t,s);});};
+  window.quUploadLargeToSupabase=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,(l/1048576).toFixed(1)+' / '+(t/1048576).toFixed(1)+' MB · '+s+' MB/s · Resumable');});};
+  window.executeResourceCloudDeployment=async function(){
+    var files=Array.isArray(selectedFilesQueue)?selectedFilesQueue.slice():[],button=document.getElementById('submitBtn');
+    if(!files.length){showStatus('Select one file or a folder before starting the upload.','danger');return;}
+    if(files.some(function(f){return f.size>MAX_BYTES;})){showStatus('One or more files exceed 200 MB. No upload was started.','danger');return;}
+    if(button)button.disabled=true;var uploaded=0,skipped=0,failed=[];
+    try{
+      var catalog=await rpc('get_books',{p_key:adminKey()});
+      if(!Array.isArray(catalog))throw new Error('The existing book catalogue could not be verified. Upload stopped to protect it.');
+      var mode=document.getElementById('uploadMode').value,titleInput=document.getElementById('bookTitle').value.trim();
+      var level=document.getElementById('bookLevel').value,className=document.getElementById('bookClass').value;
+      var subject=document.getElementById('bookSubject').value,type=document.getElementById('bookType').value;
+      var syllabus=document.getElementById('bookSyllabus').value,description=document.getElementById('bookDesc').value.trim();
+      for(var i=0;i<files.length;i++){
+        var f=files[i],title=mode==='folder'?f.name.replace(/\.[^/.]+$/,''):(titleInput||f.name.replace(/\.[^/.]+$/,''));
+        var subj=f.detectedSubject||subject,kind=f.detectedType||type,cls=f.detectedClass||className;
+        var candidate={title:title,fileName:f.name,level:level,className:cls,subject:subj,type:kind};
+        if(bookAlreadyExists(catalog,candidate)){skipped++;continue;}
+        var stored=null;
+        try{
+          showStatus('Uploading '+f.name+' ('+(i+1)+' of '+files.length+')…','success');
+          stored=await upload(f,function(p,l,t,s){updateNormalUploadProgress(f.name,p,l,t,s,i+1,files.length);});
+          var node={title:title,fileName:f.name,fileSize:f.size,level:level,className:cls,subject:subj,type:kind,syllabus:syllabus,description:description||'CREST learning resource.',link:'',storageBucket:stored.storageBucket,storagePath:stored.storagePath,timestamp:new Date().toISOString()};
+          var next=catalog.concat([node]);await saveBooks(next);catalog=next;uploaded++;
+        }catch(e){if(stored&&stored.storagePath){try{await remove(stored.storagePath);}catch(cleanup){console.warn('Upload cleanup failed.',cleanup);}}failed.push(f.name+': '+(e.message||String(e)));}
+      }
+      showStatus('Upload finished: '+uploaded+' uploaded, '+skipped+' duplicates skipped, '+failed.length+' failed.'+(failed.length?'\n'+failed.join('\n'):''),failed.length?'danger':'success');
+      if(uploaded){resetConsoleFormFields();await loadBookList();}
+    }catch(e){showStatus('Upload stopped safely: '+(e.message||String(e)),'danger');}
+    finally{if(button)button.disabled=false;}
+  };
+})();
