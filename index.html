@@ -3975,7 +3975,7 @@ document.addEventListener('DOMContentLoaded',()=>{const b=el('videoLessonCountBa
     if(!studentSession||!studentSession.token){if(list)list.innerHTML="<p>Please sign in again to access learning materials.</p>";return;}
     if(list)list.innerHTML="<p>Loading "+level+" resources…</p>";
     try{
-      const rows=await rpc("get_books",{p_token:studentSession.token})||[];
+      const rows=await rpc("crest_book_student_list",{p_token:studentSession.token,p_level:level})||[];
       const selected=rows.filter(x=>String(x.level||"").toLowerCase()===level.toLowerCase());
       if(!selected.length){list.innerHTML="<p>No "+level+" books or past papers have been published yet.</p>";return;}
       const groups={};
