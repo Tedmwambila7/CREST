@@ -4,7 +4,7 @@
   var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
   var active=new Map(), tusLoading=null;
   function relativeFolder(file){if(file.crestUploadFolder)return String(file.crestUploadFolder).split('/').filter(Boolean).map(safeName).join('/');var p=String(file.webkitRelativePath||'').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}
-  function ticketKey(file){return 'crest-upload-ticket-v4:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
+  function ticketKey(file){return 'crest-upload-ticket-v5:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
   function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
   function mime(file){
     if(file.type)return file.type;
@@ -87,9 +87,9 @@
     return loadTus().then(function(){return ticket(file);}).then(function(t){
       return new Promise(function(resolve,reject){
         var u=new window.tus.Upload(file,{
-          endpoint:'https://'+new URL(SUPABASE_URL).hostname.split('.')[0]+'.storage.supabase.co/storage/v1/upload/resumable',
+          endpoint:'https://'+new URL(SUPABASE_URL).hostname.split('.')[0]+'.storage.supabase.co/storage/v1/upload/resumable/sign',
           retryDelays:[0,3000,5000,10000,20000,30000],
-          headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'x-signature':t.token},
+          headers:{apikey:SUPABASE_KEY,'x-signature':t.token},
           fingerprint:function(file,options){return Promise.resolve('crest-resource-v3:'+file.name+':'+file.size+':'+file.lastModified+':'+options.metadata.objectName);},
           uploadDataDuringCreation:false,removeFingerprintOnSuccess:true,chunkSize:CHUNK_BYTES,
           metadata:{bucketName:BUCKET,objectName:t.path,contentType:mime(file),cacheControl:'3600'},
