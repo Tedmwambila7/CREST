@@ -124,9 +124,11 @@
   }
   function explain(error){
     var x=error&&error.originalResponse;if(x&&typeof x.getUnderlyingObject==='function')x=x.getUnderlyingObject();
-    var status=x&&x.status?'HTTP '+x.status+': ':'',body=x&&(x.responseText||x.response);
+    var code=Number(x&&x.status)||0,body=x&&(x.responseText||x.response);
     if(typeof body==='string'){try{var j=JSON.parse(body);body=j.message||j.error||j.error_description||body;}catch(_){}}
-    return status+(body||(error&&error.message)||'Upload failed. Check the connection and retry.');
+    var raw=String(body||(error&&error.message)||'Upload failed. Check the connection and retry.');
+    if(code===413||/maximum size exceeded/i.test(raw))return 'Supabase rejected this file with HTTP 413 (Maximum size exceeded). The bucket allows 200 MB, but the project-wide Storage limit is currently lower. Supabase Free projects are limited to 50 MB per file. To upload files larger than 50 MB, raise the Global file size limit in Supabase Storage Settings (requires an eligible paid plan), then retry. No file data was transferred.';
+    return (code?'HTTP '+code+': ':'')+raw;
   }
   function upload(file,onProgress){
     if(!(file instanceof File))return Promise.reject(new Error('Choose a valid file.'));
