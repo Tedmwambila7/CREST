@@ -2,7 +2,7 @@
   'use strict';
   if (window.CrestUploadManager) return;
   var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
-  var active=new Map(), tasks=new Map(), tusLoading=null, dock=null, dockOpen=true;
+  var active=new Map(), waitingForNetwork=new Map(), tasks=new Map(), tusLoading=null, dock=null, dockOpen=true;
   function relativeFolder(file){if(file.crestUploadFolder)return String(file.crestUploadFolder).split('/').filter(Boolean).map(safeName).join('/');var p=String(file.webkitRelativePath||'').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}
   function ticketKey(file){return 'crest-upload-ticket-v5:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
   function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
@@ -78,7 +78,8 @@
     return {id:id,task:task};
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureDock);else ensureDock();
-  window.addEventListener('online',function(){renderDock();});
+  function resumeWaitingUploads(){waitingForNetwork.forEach(function(restart,key){waitingForNetwork.delete(key);if(active.has(key))restart();});renderDock();}
+  window.addEventListener('online',resumeWaitingUploads);
   window.addEventListener('offline',function(){renderDock();});
   document.addEventListener('visibilitychange',renderDock);
   async function edge(action,extra){
@@ -149,8 +150,8 @@
             updateTask(task,'UPLOADING',percent,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB · '+speed.toFixed(2)+' MB/s');
             if(typeof onProgress==='function')onProgress(percent,sent,total,speed.toFixed(2));
           },
-          onError:function(e){active.delete(key);var message=explain(e);updateTask(task,'FAILED',task.percent,message);if(/invalid compact jws|invalid jwt|unauthorized|accessdenied|HTTP 401|HTTP 403/i.test(message)){try{sessionStorage.removeItem(key);}catch(_){}}reject(new Error(message));},
-          onSuccess:function(){active.delete(key);try{sessionStorage.removeItem(key);}catch(_){}updateTask(task,'COMPLETE',100,'File transferred to secure storage; saving catalogue record');if(typeof onProgress==='function')onProgress(100,file.size,file.size,'0.00');resolve({storageBucket:BUCKET,storagePath:t.path,fileSize:file.size});}
+          onError:function(e){var response=e&&e.originalResponse;if(response&&typeof response.getUnderlyingObject==='function')response=response.getUnderlyingObject();var status=Number(response&&response.status)||0;var message=explain(e);var transient=!status||status===408||status===429||status>=500;if(transient){if(!navigator.onLine){updateTask(task,'WAITING FOR INTERNET',task.percent,'Connection unavailable; upload will resume when internet returns');waitingForNetwork.set(key,function(){updateTask(task,'RETRYING',task.percent,'Internet restored; resuming secure upload');u.start();});}else{updateTask(task,'RETRYING',task.percent,'Temporary connection/server interruption; retrying automatically');waitForRetry(15000).then(function(){if(active.has(key))u.start();});}return;}active.delete(key);waitingForNetwork.delete(key);updateTask(task,'FAILED',task.percent,message);if(/invalid compact jws|invalid jwt|unauthorized|accessdenied|HTTP 401|HTTP 403/i.test(message)){try{sessionStorage.removeItem(key);}catch(_){}}reject(new Error(message));},
+          onSuccess:function(){active.delete(key);waitingForNetwork.delete(key);try{sessionStorage.removeItem(key);}catch(_){}updateTask(task,'COMPLETE',100,'File transferred to secure storage; saving catalogue record');if(typeof onProgress==='function')onProgress(100,file.size,file.size,'0.00');resolve({storageBucket:BUCKET,storagePath:t.path,fileSize:file.size});}
         });
         active.set(key,u);
         u.findPreviousUploads().then(function(previous){if(previous&&previous.length)u.resumeFromPreviousUpload(previous[0]);updateTask(task,'UPLOADING',0,navigator.onLine?'Starting resumable transfer':'Offline — waiting for internet');u.start();}).catch(function(e){active.delete(key);reject(new Error(explain(e)));});
@@ -158,7 +159,7 @@
     }).catch(function(error){if(task.state!=='FAILED')updateTask(task,'FAILED',task.percent,error.message||String(error));throw error;});
   }
   async function remove(path){if(path)await edge('delete',{path:path});}
-  window.CrestUploadManager={upload:upload,remove:remove,cancel:function(){active.forEach(function(u){try{u.abort(true);}catch(_){}});active.clear();},maxBytes:MAX_BYTES,bucket:BUCKET,getStatus:function(){return Array.from(tasks.values()).map(function(t){return {name:t.name,state:t.state,percent:t.percent,detail:t.detail};});}};
+  window.CrestUploadManager={upload:upload,remove:remove,cancel:function(){active.forEach(function(u){try{u.abort(true);}catch(_){}});active.clear();waitingForNetwork.clear();},maxBytes:MAX_BYTES,bucket:BUCKET,getStatus:function(){return Array.from(tasks.values()).map(function(t){return {name:t.name,state:t.state,percent:t.percent,detail:t.detail};});}};
   window.uploadNormalFileWithProgress=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,l,t,s);});};
   window.quUploadLargeToSupabase=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,(l/1048576).toFixed(1)+' / '+(t/1048576).toFixed(1)+' MB · '+s+' MB/s · Resumable');});};
   function deploymentProgress(label,pct,detail){
