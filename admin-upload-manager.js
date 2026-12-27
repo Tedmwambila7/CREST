@@ -2,7 +2,7 @@
   'use strict';
   if (window.CrestUploadManager) return;
   var BUCKET='crest-lesson-media', MAX_BYTES=200*1024*1024, CHUNK_BYTES=6*1024*1024;
-  var active=new Map(), tusLoading=null;
+  var active=new Map(), tasks=new Map(), tusLoading=null, dock=null, dockOpen=true;
   function relativeFolder(file){if(file.crestUploadFolder)return String(file.crestUploadFolder).split('/').filter(Boolean).map(safeName).join('/');var p=String(file.webkitRelativePath||'').split('/').filter(Boolean);p.pop();return p.filter(function(x){return x!=='.'&&x!=='..';}).map(safeName).join('/');}
   function ticketKey(file){return 'crest-upload-ticket-v5:'+encodeURIComponent([file.webkitRelativePath||file.name,file.size,file.lastModified].join('|')).slice(0,220);}
   function safeName(name){return String(name||'resource').replace(/[\\/:*?"<>|]/g,'_').trim().slice(0,180)||'resource';}
@@ -32,6 +32,55 @@
     return tusLoading;
   }
   function waitForRetry(ms){return new Promise(function(resolve){setTimeout(resolve,ms);});}
+  function ensureDock(){
+    if(dock||!document.body)return;
+    dock=document.createElement('section');dock.id='crestUploadDock';
+    dock.style.cssText='position:fixed;right:16px;bottom:16px;z-index:100000;width:min(390px,calc(100vw - 32px));color:#e2e8f0;font:12px/1.45 Arial,sans-serif;background:#0b112c;border:1px solid rgba(56,189,248,.45);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.45);overflow:hidden';
+    var head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#101a3b';
+    var title=document.createElement('strong');title.textContent='CREST Upload Manager';title.style.cssText='font-size:13px;color:#fff';
+    var toggle=document.createElement('button');toggle.type='button';toggle.textContent='Hide';toggle.style.cssText='border:1px solid rgba(56,189,248,.4);background:#12234a;color:#7dd3fc;border-radius:8px;padding:5px 9px;cursor:pointer';
+    toggle.addEventListener('click',function(){dockOpen=!dockOpen;renderDock();});
+    head.appendChild(title);head.appendChild(toggle);
+    var body=document.createElement('div');body.id='crestUploadDockBody';body.style.cssText='padding:10px 12px;max-height:240px;overflow:auto';
+    dock.appendChild(head);dock.appendChild(body);document.body.appendChild(dock);renderDock();
+  }
+  function renderDock(){
+    if(!dock){if(document.body)ensureDock();return;}
+    var body=dock.querySelector('#crestUploadDockBody'),toggle=dock.querySelector('button');
+    if(!body||!toggle)return;
+    body.style.display=dockOpen?'block':'none';toggle.textContent=dockOpen?'Hide':'Show';
+    body.textContent='';
+    var net=document.createElement('div');
+    net.style.cssText='margin-bottom:8px;color:'+(navigator.onLine?'#86efac':'#fca5a5')+';font-weight:700';
+    net.textContent=(navigator.onLine?'● Internet connected':'● Internet disconnected — waiting to retry')+(document.visibilityState==='hidden'?' · CREST is running in the background':'');
+    body.appendChild(net);
+    var list=Array.from(tasks.values()).sort(function(x,y){return y.updatedAt-x.updatedAt;});
+    if(!list.length){var empty=document.createElement('div');empty.textContent='No uploads running.';empty.style.color='#94a3b8';body.appendChild(empty);return;}
+    list.slice(-8).forEach(function(task){
+      var item=document.createElement('div');item.style.cssText='padding:8px 0;border-top:1px solid rgba(148,163,184,.18)';
+      var top=document.createElement('div');top.style.cssText='display:flex;justify-content:space-between;gap:8px;font-weight:700';
+      var name=document.createElement('span');name.textContent=task.name;name.style.cssText='overflow-wrap:anywhere;max-width:275px';
+      var pct=document.createElement('span');pct.textContent=Math.round(task.percent||0)+'%';top.appendChild(name);top.appendChild(pct);item.appendChild(top);
+      var track=document.createElement('div');track.style.cssText='height:6px;background:#263453;border-radius:8px;overflow:hidden;margin:6px 0';
+      var fill=document.createElement('div');fill.style.cssText='height:100%;width:'+Math.max(0,Math.min(100,task.percent||0))+'%;background:#38bdf8';track.appendChild(fill);item.appendChild(track);
+      var detail=document.createElement('div');detail.style.color=task.state==='FAILED'?'#fca5a5':task.state==='COMPLETE'?'#86efac':'#94a3b8';detail.textContent=task.detail||task.state;item.appendChild(detail);body.appendChild(item);
+    });
+  }
+  function updateTask(task,state,percent,detail){
+    task.state=state||task.state;task.percent=typeof percent==='number'?percent:task.percent;
+    task.detail=detail||task.detail;task.updatedAt=Date.now();renderDock();
+  }
+  function createTask(file){
+    ensureDock();
+    var task={name:file.name,state:'PREPARING',percent:0,detail:'Preparing secure resumable upload',updatedAt:Date.now()};
+    var id='crest-task-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+    tasks.set(id,task);renderDock();
+    return {id:id,task:task};
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ensureDock);else ensureDock();
+  window.addEventListener('online',function(){renderDock();});
+  window.addEventListener('offline',function(){renderDock();});
+  document.addEventListener('visibilitychange',renderDock);
   async function edge(action,extra){
     var url=SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-file-storage';
     var body=JSON.stringify(Object.assign({role:'admin',admin_key:adminKey(),action:action,bucket:BUCKET},extra||{}));
@@ -83,8 +132,9 @@
     if(!file.size)return Promise.reject(new Error('The selected file is empty.'));
     if(file.size>MAX_BYTES)return Promise.reject(new Error('The maximum file size is 200 MB.'));
     var key=ticketKey(file);if(active.has(key))return Promise.reject(new Error('This file is already uploading.'));
-    var started=Date.now(),last=0,lastAt=Date.now();
-    return loadTus().then(function(){return ticket(file);}).then(function(t){
+    var taskRef=createTask(file),task=taskRef.task;
+    var last=0,lastAt=Date.now();
+    return loadTus().then(function(){updateTask(task,'PREPARING',0,'Requesting a secure upload ticket');return ticket(file);}).then(function(t){
       return new Promise(function(resolve,reject){
         var u=new window.tus.Upload(file,{
           endpoint:'https://'+new URL(SUPABASE_URL).hostname.split('.')[0]+'.storage.supabase.co/storage/v1/upload/resumable/sign',
@@ -95,18 +145,20 @@
           metadata:{bucketName:BUCKET,objectName:t.path,contentType:mime(file),cacheControl:'3600'},
           onProgress:function(sent,total){
             var now=Date.now(),elapsed=Math.max(.25,(now-lastAt)/1000),speed=Math.max(0,(sent-last)/1048576/elapsed);last=sent;lastAt=now;
-            if(typeof onProgress==='function')onProgress(total?sent/total*100:0,sent,total,speed.toFixed(2));
+            var percent=total?sent/total*100:0;
+            updateTask(task,'UPLOADING',percent,(sent/1048576).toFixed(1)+' / '+(total/1048576).toFixed(1)+' MB · '+speed.toFixed(2)+' MB/s');
+            if(typeof onProgress==='function')onProgress(percent,sent,total,speed.toFixed(2));
           },
-          onError:function(e){active.delete(key);var message=explain(e);if(/invalid compact jws|invalid jwt|unauthorized|accessdenied|HTTP 401|HTTP 403/i.test(message)){try{sessionStorage.removeItem(key);}catch(_){}}reject(new Error(message));},
-          onSuccess:function(){active.delete(key);try{sessionStorage.removeItem(key);}catch(_){}if(typeof onProgress==='function')onProgress(100,file.size,file.size,'0.00');resolve({storageBucket:BUCKET,storagePath:t.path,fileSize:file.size});}
+          onError:function(e){active.delete(key);var message=explain(e);updateTask(task,'FAILED',task.percent,message);if(/invalid compact jws|invalid jwt|unauthorized|accessdenied|HTTP 401|HTTP 403/i.test(message)){try{sessionStorage.removeItem(key);}catch(_){}}reject(new Error(message));},
+          onSuccess:function(){active.delete(key);try{sessionStorage.removeItem(key);}catch(_){}updateTask(task,'COMPLETE',100,'File transferred to secure storage; saving catalogue record');if(typeof onProgress==='function')onProgress(100,file.size,file.size,'0.00');resolve({storageBucket:BUCKET,storagePath:t.path,fileSize:file.size});}
         });
         active.set(key,u);
-        u.findPreviousUploads().then(function(previous){if(previous&&previous.length)u.resumeFromPreviousUpload(previous[0]);u.start();}).catch(function(e){active.delete(key);reject(new Error(explain(e)));});
+        u.findPreviousUploads().then(function(previous){if(previous&&previous.length)u.resumeFromPreviousUpload(previous[0]);updateTask(task,'UPLOADING',0,navigator.onLine?'Starting resumable transfer':'Offline — waiting for internet');u.start();}).catch(function(e){active.delete(key);reject(new Error(explain(e)));});
       });
-    });
+    }).catch(function(error){if(task.state!=='FAILED')updateTask(task,'FAILED',task.percent,error.message||String(error));throw error;});
   }
   async function remove(path){if(path)await edge('delete',{path:path});}
-  window.CrestUploadManager={upload:upload,remove:remove,cancel:function(){active.forEach(function(u){try{u.abort(true);}catch(_){}});active.clear();},maxBytes:MAX_BYTES,bucket:BUCKET};
+  window.CrestUploadManager={upload:upload,remove:remove,cancel:function(){active.forEach(function(u){try{u.abort(true);}catch(_){}});active.clear();},maxBytes:MAX_BYTES,bucket:BUCKET,getStatus:function(){return Array.from(tasks.values()).map(function(t){return {name:t.name,state:t.state,percent:t.percent,detail:t.detail};});}};
   window.uploadNormalFileWithProgress=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,l,t,s);});};
   window.quUploadLargeToSupabase=function(file,cb){return upload(file,function(p,l,t,s){if(typeof cb==='function')cb(p,(l/1048576).toFixed(1)+' / '+(t/1048576).toFixed(1)+' MB · '+s+' MB/s · Resumable');});};
   function deploymentProgress(label,pct,detail){
