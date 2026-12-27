@@ -143,7 +143,7 @@
       var initial=await rpc('get_books',{p_key:adminKey()});
       if(!Array.isArray(initial))throw new Error('The existing book catalogue could not be verified. Upload stopped to protect it.');
       initial.forEach(function(book){var k=bookDuplicateKey(book);if(k)reserved.add(k);});
-      var mode=document.getElementById('uploadMode').value,titleInput=document.getElementById('bookTitle').value.trim();
+      var mode=document.getElementById('uploadMode').value,titleElement=document.getElementById('bookTitle'),titleInput=titleElement?String(titleElement.value||'').trim():'';
       var level=document.getElementById('bookLevel').value,className='All';
       var category=document.getElementById('bookCategory').value;
       var subject='Uncategorized',type=category==='Past Papers'?'Past Paper':'Book';
