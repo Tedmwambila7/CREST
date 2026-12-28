@@ -48,7 +48,7 @@
     if(!files.length){showStatus('Select files or choose a folder first.','danger');return;}
     var valid=[],invalid=[];
     files.forEach(function(f){
-      var ok=/\\.pdf$/i.test(f.name)||/\\.zip$/i.test(f.name);
+      var ok=/\.pdf$/i.test(f.name)||/\.zip$/i.test(f.name);
       if(!ok)invalid.push(f.name+' (only PDF and ZIP are accepted)');
       else if(f.size>window.CrestUploadManager.maxBytes)invalid.push(f.name+' (over 200 MB)');
       else if(!f.size)invalid.push(f.name+' (empty file)');
