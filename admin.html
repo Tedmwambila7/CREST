@@ -3280,25 +3280,48 @@ window.crestVideoAdminList=async function(){
   <script src="admin-upload-manager.js?v=12"></script>
   <script src="large-resource-upload.js?v=12"></script>
 
-<section class="panel-card" id="crestPrivateDriveManager" style="margin:0 0 36px;border:1px solid rgba(56,189,248,.35)">
- <h3><i class="fa-brands fa-google-drive" style="color:#38bdf8"></i> CREST Private Google Drive Library</h3>
- <p style="color:var(--text-muted);font-size:13px;margin:-12px 0 18px">Manage private videos, textbooks, past papers, notes and other learning materials using your existing Google connection.</p>
- <div id="crestDriveConnection" class="mini-row"><span>Checking existing Google Drive connection…</span></div>
- <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0">
-  <button type="button" class="action-btn" id="crestDriveConnect" style="width:auto;padding:12px 18px">Connect Google Drive</button>
-  <button type="button" class="mini-btn blue" id="crestDriveCheck">Refresh connection</button>
+<section class="panel-card" id="crestExistingDriveLibrary" style="margin:0 0 36px;border:1px solid rgba(56,189,248,.35)">
+ <h3><i class="fa-brands fa-google-drive" style="color:#38bdf8"></i> Existing CREST Google Drive Library</h3>
+ <p style="color:var(--text-muted);font-size:13px;margin:-12px 0 18px">This uses the same shared Drive folder already read by the student library. Browse the existing files here; no second Google connection is created.</p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0">
+  <button type="button" class="action-btn" id="crestExistingDriveRefresh" style="width:auto;padding:11px 16px">Refresh Drive files</button>
+  <span id="crestExistingDriveStatus" style="font-size:12px;color:var(--text-muted)">Ready to read the existing library.</span>
  </div>
- <div class="form-group"><label for="crestDriveRootId">CREST learning-materials root folder ID</label><input id="crestDriveRootId" type="text" value="1LuP_JJpRGlavQvOEvcePJcZzE93lWWXy" placeholder="Google Drive root folder ID"></div>
- <small style="display:block;color:var(--text-muted);margin-top:-12px;margin-bottom:12px">Create or select one private root folder in your existing Drive. Inside it, organize folders such as VIDEO LESSONS, BOOKS, PAST PAPERS, NOTES, then subjects and classes. Paste only the folder ID here.</small>
- <div style="display:flex;gap:10px;flex-wrap:wrap">
-  <button type="button" class="action-btn" id="crestDriveSync">Synchronize Drive folders</button>
-  <button type="button" class="mini-btn blue" id="crestDrivePreview">Preview automatic folders</button>
-  <button type="button" class="action-btn" id="crestDriveOrganize" disabled>Organize files in Drive</button>
- </div>
- <div id="crestDriveStatus" class="status-msg" style="display:block;margin-top:12px">Files remain private in Google Drive. Preview classification before moving files into subject and class folders.</div>
- <div id="crestDriveOrganizePreview" style="margin-top:10px;color:var(--text-muted);font-size:12px;white-space:pre-wrap"></div>
- <div id="crestDriveSummary" style="margin-top:12px;color:var(--text-muted);font-size:12px"></div>
+ <div id="crestExistingDriveFiles" style="display:grid;gap:8px"></div>
 </section>
+<script>
+(function(){
+ const API_KEY='AIzaSyDWSpCEuqdOaHOv61zEoPmsS8-PUyi27z4';
+ const ROOT_ID='1LuP_JJpRGlavQvOEvcePJcZzE93lWWXy';
+ const box=document.getElementById('crestExistingDriveFiles'),status=document.getElementById('crestExistingDriveStatus'),btn=document.getElementById('crestExistingDriveRefresh');
+ if(!box||!status||!btn)return;
+ const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ async function list(parent){
+  const q="'"+parent+"' in parents and trashed=false";
+  const u='https://www.googleapis.com/drive/v3/files?q='+encodeURIComponent(q)+'&fields='+encodeURIComponent('files(id,name,mimeType,webViewLink,modifiedTime,size),nextPageToken')+'&pageSize=1000&orderBy=folder,name&key='+encodeURIComponent(API_KEY);
+  const r=await fetch(u);const d=await r.json();if(!r.ok)throw new Error(d.error?.message||'Google Drive could not be reached.');
+  return d.files||[];
+ }
+ async function load(){
+  btn.disabled=true;status.textContent='Loading files from the existing Google Drive folder…';box.innerHTML='';
+  try{
+   const files=await list(ROOT_ID);
+   files.sort((a,b)=>(a.mimeType==='application/vnd.google-apps.folder'?-1:1)-(b.mimeType==='application/vnd.google-apps.folder'?-1:1)||a.name.localeCompare(b.name));
+   if(!files.length){box.textContent='No files were found in the connected library folder.';}
+   for(const file of files){
+    const folder=file.mimeType==='application/vnd.google-apps.folder';
+    const url=folder?'https://drive.google.com/drive/folders/'+encodeURIComponent(file.id):(file.webViewLink||'https://drive.google.com/file/d/'+encodeURIComponent(file.id)+'/view');
+    const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border-color,rgba(148,163,184,.2));border-radius:10px;min-width:0';
+    row.innerHTML='<i class="fa-solid '+(folder?'fa-folder':'fa-file-lines')+'" style="color:'+(folder?'#e5a000':'#38bdf8')+'"></i><a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'" style="color:var(--text-color,inherit);text-decoration:none;overflow-wrap:anywhere;flex:1">'+esc(file.name)+'</a><span style="font-size:11px;color:var(--text-muted)">'+(folder?'Folder':'File')+'</span>';
+    box.appendChild(row);
+   }
+   status.textContent=files.length+' items loaded from the same Drive folder used by the student library.';
+  }catch(e){status.textContent=e.message;box.textContent='Could not load the existing Drive library. Check that the shared folder and Google Drive API key are still accessible.';}
+  finally{btn.disabled=false;}
+ }
+ btn.addEventListener('click',load);load();
+})();
+</script>
 <script>
 (function(){
  const $=id=>document.getElementById(id), endpoint=SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-drive-library', oauth=SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-google-drive-oauth';
