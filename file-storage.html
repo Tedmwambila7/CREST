@@ -42,4 +42,53 @@ $('refresh').onclick=()=> $('list').click();
 $('root').onclick=()=>{$('prefix').value='';$('list').click()};
 configure();
 })();
-</script></body></html>
+</script>
+<script>
+(function () {
+  function bootCrestFileCentre() {
+    var who = document.getElementById('who');
+    var connect = document.getElementById('connectGoogle');
+    var upload = document.getElementById('upload');
+    var list = document.getElementById('list');
+    var status = document.getElementById('status');
+    if (!who || !connect) return;
+    var adminKey = '';
+    try {
+      adminKey = sessionStorage.getItem('crestAdminKey') || '';
+      if (sessionStorage.getItem('crestAdminOK') === '1' && adminKey) {
+        who.textContent = 'Signed in as ADMIN';
+        connect.style.display = 'inline-block';
+        if (upload) upload.disabled = false;
+        if (list) list.disabled = false;
+        connect.onclick = async function () {
+          connect.disabled = true;
+          connect.textContent = 'Connecting…';
+          if (status) status.textContent = 'Starting secure Google Drive authorization…';
+          try {
+            var response = await fetch('https://otjybdiyoqnsynjbofuj.supabase.co/functions/v1/crest-google-drive-oauth', {
+              method: 'POST',
+              headers: {'Content-Type':'application/json','apikey':'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJvdGp5YmRpeW9xbnN5bmpib2Z1aiIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzkyNDg5NTk4LCJleHAiOjIxMDgwNjU1OTh9.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc'},
+              body: JSON.stringify({admin_key: adminKey})
+            });
+            var data = await response.json();
+            if (!response.ok || !data.authorization_url) throw new Error(data.error || 'Google Drive connection could not start.');
+            window.location.assign(data.authorization_url);
+          } catch (error) {
+            if (status) status.textContent = error.message || 'Google Drive connection failed.';
+            connect.disabled = false;
+            connect.textContent = 'Connect Google Drive';
+          }
+        };
+        return;
+      }
+    } catch (e) {}
+    who.textContent = 'Please sign in through the CREST administrator dashboard first.';
+    connect.style.display = 'none';
+    if (status) status.textContent = 'Administrator session not detected. Open the File Centre from the administrator dashboard in the same browser tab.';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootCrestFileCentre);
+  else bootCrestFileCentre();
+})();
+</script>
+
+</body></html>
