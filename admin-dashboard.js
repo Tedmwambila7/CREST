@@ -112,9 +112,8 @@
  function init(){
   if($('crestAdminSidebar'))return;
   const side=document.createElement('aside');side.id='crestAdminSidebar';
-  side.innerHTML='<div class="brand"><div class="crest-mark"><i class="fa-solid fa-book-open"></i></div><strong>CREST Academy</strong><small>Administrator Portal</small></div>'+
-   '<a href="file-storage.html?v=20261230sidebar1" class="crest-storage-nav" title="Open Secure File Centre"><i class="fa-solid fa-cloud-arrow-up"></i><span>Secure File Centre</span></a>'+
-
+  side.innerHTML='<div class="brand"><div class="crest-mark"><i class="fa-solid fa-book-open"></i></div><strong>CREST Academy</strong><small>Administrator Portal</small>'+
+   '<a href="file-storage.html?v=20261230sidebar2" id="crestSecureFilesSidebarButton" style="display:flex!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:99999!important;width:100%!important;box-sizing:border-box!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;margin:16px 0 0!important;padding:13px 12px!important;border:3px solid #fff1a6!important;border-radius:12px!important;background:#facc15!important;color:#102347!important;text-decoration:none!important;font:900 13px Poppins,sans-serif!important;line-height:1.25!important;box-shadow:0 5px 18px rgba(250,204,21,.35)!important;"><i class="fa-solid fa-cloud-arrow-up" style="display:inline-block!important;color:#102347!important;font-size:20px!important;width:22px!important;text-align:center!important;"></i><span style="display:inline!important;color:#102347!important;white-space:normal!important;">SECURE FILE CENTRE</span></a></div>'+
    '<div class="nav-label">School management</div>'+
    '<a href="#top" data-go="top" class="active"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>'+
    '<a href="#students" data-go="students"><i class="fa-solid fa-user-graduate"></i><span>Student Accounts</span></a>'+
