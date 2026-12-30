@@ -173,7 +173,7 @@
     #quStatus { margin-top: 12px; font-size: 13px; font-weight: 600; white-space: pre-wrap; display: none; }
     @media (max-width: 520px) { #quBox .qu-row { grid-template-columns: 1fr; } #quickUploadBtn span { display: none; } #quickUploadBtn { padding: 16px; } }
   </style>
-  <link rel="stylesheet" href="admin-dashboard.css?v=3">\n</head>
+  <link rel="stylesheet" href="admin-dashboard.css?v=4">\n</head>
 <body class="locked">
   <script>if (sessionStorage.getItem('crestAdminOK') === '1' && sessionStorage.getItem('crestAdminKey')) document.body.classList.remove('locked');</script>
 
@@ -195,11 +195,7 @@
     <div>
       <h1>Executive <span>Control Console</span></h1>
       <p style="color: var(--text-muted); font-size: 13px; margin-top: 4px;">Crest Academy Database Pipeline Administration</p>
-  <a id="crestSecureFilesTopButton" href="file-storage.html?v=20261230fix4" style="display:flex!important;visibility:visible!important;opacity:1!important;position:relative;z-index:9999;box-sizing:border-box;width:100%;align-items:center;justify-content:center;gap:12px;margin:0 0 22px;padding:18px 22px;border:3px solid #fef08a;border-radius:16px;background:#facc15;color:#071426!important;text-decoration:none!important;font-size:clamp(17px,2.4vw,22px);font-weight:900;line-height:1.25;box-shadow:0 8px 26px rgba(250,204,21,.28);text-align:center;">
-    <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true" style="font-size:25px;color:#071426!important;"></i>
-    <span style="color:#071426!important;">SECURE FILE CENTRE — OPEN FILE STORAGE</span>
-    <i class="fa-solid fa-arrow-right" aria-hidden="true" style="font-size:20px;color:#071426!important;"></i>
-  </a>
+
     </div>
     <div style="display:flex;gap:22px;align-items:center;">
       <button class="add-part-btn" onclick="document.getElementById('crestVoiceLessonAdmin').scrollIntoView({behavior:'smooth',block:'start'})"><i class="fa-solid fa-microphone-lines"></i> Record a Lesson</button>
@@ -214,17 +210,6 @@
     </div>
   <a href="virtual-classroom.html" style="display:inline-flex;align-items:center;gap:9px;margin:0 0 24px;padding:12px 18px;border-radius:12px;background:#123452;border:1px solid rgba(56,189,248,.35);color:#7dd3fc;text-decoration:none;font-weight:700">Virtual Classroom</a><a href="file-storage.html?v=20261230fix1" style="display:inline-flex;align-items:center;gap:9px;margin:0 0 24px;padding:12px 18px;border-radius:12px;background:#123452;border:1px solid rgba(56,189,248,.35);color:#7dd3fc;text-decoration:none;font-weight:700"><i class="fa-solid fa-cloud-arrow-up"></i> Secure File Centre</a></header>
 
-
-  <!-- PROMINENT SECURE FILE CENTRE SHORTCUT -->
-  <section id="secureFileCentreShortcut" class="panel-card" style="margin:18px 0 30px;padding:22px;border:1px solid rgba(56,189,248,.48);background:linear-gradient(120deg,rgba(8,47,73,.96),rgba(15,35,66,.96));border-radius:18px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;">
-    <div style="flex:1 1 260px;min-width:0;">
-      <h2 style="margin:0 0 7px;color:#e0f2fe;font-size:clamp(19px,2.5vw,25px);"><i class="fa-solid fa-cloud-arrow-up" style="color:#38bdf8;margin-right:9px;"></i>Secure File Centre</h2>
-      <p style="margin:0;color:#bfdbfe;font-size:14px;line-height:1.5;">Upload, organise and manage learning materials, lesson media and student submissions. Manage secure storage and Google Drive connection.</p>
-    </div>
-    <a href="file-storage.html?v=20261230fix2" class="add-part-btn" style="display:inline-flex;align-items:center;justify-content:center;gap:10px;flex:0 0 auto;text-decoration:none;background:linear-gradient(135deg,#0284c7,#38bdf8);color:#031525;padding:14px 20px;border-radius:12px;font-weight:800;min-height:48px;">
-      <i class="fa-solid fa-folder-open"></i> Open Secure File Centre
-    </a>
-  </section>
 
   <!-- ONLINE EXAMINATIONS: teacher review workspace -->
   <section class="panel-card" id="crestExamSubmissions" style="margin-bottom:40px;">
