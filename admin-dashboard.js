@@ -113,6 +113,8 @@
   if($('crestAdminSidebar'))return;
   const side=document.createElement('aside');side.id='crestAdminSidebar';
   side.innerHTML='<div class="brand"><div class="crest-mark"><i class="fa-solid fa-book-open"></i></div><strong>CREST Academy</strong><small>Administrator Portal</small></div>'+
+   '<a href="file-storage.html?v=20261230sidebar1" class="crest-storage-nav" title="Open Secure File Centre"><i class="fa-solid fa-cloud-arrow-up"></i><span>Secure File Centre</span></a>'+
+
    '<div class="nav-label">School management</div>'+
    '<a href="#top" data-go="top" class="active"><i class="fa-solid fa-house"></i><span>Dashboard</span></a>'+
    '<a href="#students" data-go="students"><i class="fa-solid fa-user-graduate"></i><span>Student Accounts</span></a>'+
