@@ -32,7 +32,8 @@ function credentials(){return {role,session_token:token,admin_key:adminKey}}
 async function request(body){const r=await fetch(END,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({...credentials(),...body})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Storage request failed');return d}
 function say(s){$('status').textContent=s}
 function currentBucket(){return $('bucket').value}
-async function connectGoogle(){try{const b=$('connectGoogle');b.disabled=true;b.textContent='Connecting…';const r=await fetch(URL+'/functions/v1/crest-google-drive-oauth',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({admin_key:adminKey})});const d=await r.json();if(!r.ok||!d.authorization_url)throw new Error(d.error||'Could not start Google Drive connection.');window.location.href=d.authorization_url;}catch(e){say(e.message);$('connectGoogle').disabled=false;$('connectGoogle').textContent='Connect Google Drive';}}\nfunction configure(){session();$('connectGoogle').style.display=role==='admin'?'inline-block':'none';$('who').textContent=role?('Signed in as '+role.toUpperCase()):'Please sign in through CREST first';$('upload').disabled=!role;$('list').disabled=!role;const back=$('backDashboard');if(back)back.href=role==='teacher'?'teacher-dashboard.html':role==='student'?'index.html':'admin.html';Array.from($('bucket').options).forEach(o=>{o.hidden=role==='student'&&o.value!=='crest-student-submissions'||role==='teacher'&&!['crest-learning-materials','crest-lesson-media'].includes(o.value)});if(role==='teacher')$('bucket').value='crest-learning-materials';if(role==='student'){$('bucket').value='crest-student-submissions';$('bucket').disabled=true;}else $('bucket').disabled=false;$('driveFields').style.display=role==='admin'?'block':'none';if(role==='admin'){$('upload').textContent='Upload to Supabase storage';checkDrive();}}
+async function connectGoogle(){try{const b=$('connectGoogle');b.disabled=true;b.textContent='Connecting…';const r=await fetch(URL+'/functions/v1/crest-google-drive-oauth',{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({admin_key:adminKey})});const d=await r.json();if(!r.ok||!d.authorization_url)throw new Error(d.error||'Could not start Google Drive connection.');window.location.href=d.authorization_url;}catch(e){say(e.message);$('connectGoogle').disabled=false;$('connectGoogle').textContent='Connect Google Drive';}}
+function configure(){session();$('connectGoogle').style.display=role==='admin'?'inline-block':'none';$('who').textContent=role?('Signed in as '+role.toUpperCase()):'Please sign in through CREST first';$('upload').disabled=!role;$('list').disabled=!role;const back=$('backDashboard');if(back)back.href=role==='teacher'?'teacher-dashboard.html':role==='student'?'index.html':'admin.html';Array.from($('bucket').options).forEach(o=>{o.hidden=role==='student'&&o.value!=='crest-student-submissions'||role==='teacher'&&!['crest-learning-materials','crest-lesson-media'].includes(o.value)});if(role==='teacher')$('bucket').value='crest-learning-materials';if(role==='student'){$('bucket').value='crest-student-submissions';$('bucket').disabled=true;}else $('bucket').disabled=false;$('driveFields').style.display=role==='admin'?'block':'none';if(role==='admin'){$('upload').textContent='Upload to Supabase storage';checkDrive();}}
 async function upload(){const f=$('file').files[0];if(!f)throw new Error('Choose a file first.');const fd=new FormData();Object.entries({...credentials(),action:'upload',bucket:currentBucket()}).forEach(([k,v])=>fd.append(k,v));fd.append('file',f,f.name);const r=await fetch(END,{method:'POST',headers:{apikey:KEY},body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||'Upload failed');say('Uploaded securely. File path: '+d.path+'\n'+(d.status==='pending_admin_approval'?'Waiting for administrator approval.':d.status==='published'?'Published and available to authorised students.':'Private student submission saved.'));$('file').value='';}
 
 const DRIVE=URL+'/functions/v1/crest-drive-library';
@@ -45,7 +46,7 @@ async function uploadDrive(){
  const session=await init.json().catch(()=>({}));if(!init.ok||!session.upload_url)throw new Error(session.error||'Could not initialize Google Drive upload.');
  setDriveProgress('Secure upload session ready. Uploading directly to Google Drive: 0%');
  await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('PUT',session.upload_url);xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');xhr.upload.onprogress=e=>{if(e.lengthComputable)setDriveProgress('Uploading directly to Google Drive: '+Math.round(e.loaded/e.total*100)+'%');};xhr.onload=()=>{let saved={};try{saved=JSON.parse(xhr.responseText)}catch{}if(xhr.status<200||xhr.status>=300||!saved.id)return reject(new Error(saved.error?.message||'Google Drive did not complete the upload.'));resolve(saved);};xhr.onerror=()=>reject(new Error('The direct Google Drive upload was blocked or interrupted. Check connection and try again.'));xhr.onabort=()=>reject(new Error('Upload was cancelled.'));xhr.send(file);});
- $('file').value='';setDriveProgress('Upload complete: '+file.name+'\\nFolder: '+session.folder_path+'\\nNow select “Sync student library” to publish it to the assigned students.');
+ $('file').value='';setDriveProgress('Upload complete: '+file.name+'\nFolder: '+session.folder_path+'\nNow select “Sync student library” to publish it to the assigned students.');
 }
 async function syncDrive(){const b=$('driveSync');b.disabled=true;try{setDriveProgress('Scanning private Drive folders and updating the student catalogue…');const r=await fetch(DRIVE,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({role:'admin',admin_key:adminKey,action:'sync',root_folder_id:(await findDriveRoot())})});const d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw new Error(d.error||'Student library synchronization failed.');setDriveProgress('Student library synchronized: '+d.synchronized+' file(s). Students can now see materials assigned to their class.');}catch(e){setDriveProgress(e.message);}finally{b.disabled=false;}}
 async function findDriveRoot(){const r=await fetch(DRIVE,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify({role:'admin',admin_key:adminKey,action:'folders',parent_id:'root'})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Could not locate the Drive root folder.');let f=(d.folders||[]).find(x=>x.name==='CREST Academy Learning Materials');if(!f){throw new Error('Upload your first file to create the CREST Drive folder, then sync again.');}return f.id;}
@@ -66,52 +67,6 @@ $('root').onclick=()=>{$('prefix').value='';$('list').click()};
 configure();
 })();
 </script>
-<script>
-(function () {
-  function bootCrestFileCentre() {
-    var who = document.getElementById('who');
-    var connect = document.getElementById('connectGoogle');
-    var upload = document.getElementById('upload');
-    var list = document.getElementById('list');
-    var status = document.getElementById('status');
-    if (!who || !connect) return;
-    var adminKey = '';
-    try {
-      adminKey = sessionStorage.getItem('crestAdminKey') || '';
-      if (sessionStorage.getItem('crestAdminOK') === '1' && adminKey) {
-        who.textContent = 'Signed in as ADMIN';
-        connect.style.display = 'inline-block';
-        if (upload) upload.disabled = false;
-        if (list) list.disabled = false;
-        connect.onclick = async function () {
-          connect.disabled = true;
-          connect.textContent = 'Connecting…';
-          if (status) status.textContent = 'Starting secure Google Drive authorization…';
-          try {
-            var response = await fetch('https://otjybdiyoqnsynjbofuj.supabase.co/functions/v1/crest-google-drive-oauth', {
-              method: 'POST',
-              headers: {'Content-Type':'application/json','apikey':'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJvdGp5YmRpeW9xbnN5bmpib2Z1aiIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzkyNDg5NTk4LCJleHAiOjIxMDgwNjU1OTh9.itwB7UrJNSNIGj2VN82PniqX9fccquf0d9fBwGB05Jc'},
-              body: JSON.stringify({admin_key: adminKey})
-            });
-            var data = await response.json();
-            if (!response.ok || !data.authorization_url) throw new Error(data.error || 'Google Drive connection could not start.');
-            window.location.assign(data.authorization_url);
-          } catch (error) {
-            if (status) status.textContent = error.message || 'Google Drive connection failed.';
-            connect.disabled = false;
-            connect.textContent = 'Connect Google Drive';
-          }
-        };
-        return;
-      }
-    } catch (e) {}
-    who.textContent = 'Please sign in through the CREST administrator dashboard first.';
-    connect.style.display = 'none';
-    if (status) status.textContent = 'Administrator session not detected. Open the File Centre from the administrator dashboard in the same browser tab.';
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootCrestFileCentre);
-  else bootCrestFileCentre();
-})();
-</script>
+
 
 </body></html>
