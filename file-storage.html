@@ -57,6 +57,7 @@ function render(files){$('files').innerHTML=files.length?files.map(f=>{const bas
  $('files').querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Permanently delete this stored file?'))return;try{await request({action:'delete',bucket:currentBucket(),path:b.dataset.delete});say('File deleted.');load();}catch(e){say(e.message)}});
 }
 async function load(){const d=await request({action:'list',bucket:currentBucket(),prefix:$('prefix').value.trim()});render(d.files||[]);say('Loaded '+(d.files||[]).length+' file or folder entries.');}
+$('connectGoogle').onclick=connectGoogle;
 $('driveUpload').onclick=async()=>{try{$('driveUpload').disabled=true;setDriveProgress('Preparing secure Google Drive upload…');await uploadDrive()}catch(e){setDriveProgress(e.message)}finally{$('driveUpload').disabled=false}};
 $('driveSync').onclick=syncDrive;
 $('driveCheck').onclick=checkDrive;
