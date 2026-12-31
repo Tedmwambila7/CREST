@@ -19,7 +19,7 @@
     if(!row){row=document.createElement('div');row.setAttribute('data-file-key',key);row.style.cssText='padding:8px 10px;border:1px solid rgba(148,163,184,.2);border-radius:9px;font-size:12px';host.appendChild(row);}
     row.textContent=(file.webkitRelativePath||file.name)+' — '+state+(detail?' · '+detail:'');
   }
-  function driveEndpoint(){return SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-drive-library';}
+  function driveEndpoint(){return SUPABASE_URL.replace(/\/+$/,'')+'/functions/v1/crest-drive-library';}
   async function uploadLargeToDrive(file,level,category,subject,onProgress){
     var mime=file.type||(file.name.toLowerCase().endsWith('.zip')?'application/zip':'application/pdf');
     var response=await fetch(driveEndpoint(),{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({role:'admin',admin_key:adminKey(),action:'upload-init',file_name:file.name,file_size:file.size,mime_type:mime,category:category==='Past Papers'?'Past Papers':'Books and Notes',level:level==='Junior'?'Junior Secondary':'Senior Secondary',class_name:'General',subject:subject||'Unclassified'})});
