@@ -1,7 +1,7 @@
 (function(){
   'use strict';
   function $(id){return document.getElementById(id);}
-  var cancelled=false, running=false;
+  var cancelled=false, running=false, activeDriveXhrs=new Set(), driveUploaded=0;
   function setBusy(v){running=v;if($('largeBookUploadBtn'))$('largeBookUploadBtn').disabled=v;if($('largeBookFolderBtn'))$('largeBookFolderBtn').disabled=v;if($('largeBookCancelBtn'))$('largeBookCancelBtn').disabled=!v;}
   function human(n){return (n/1048576).toFixed(1)+' MB';}
   function progress(name,pct,detail){
@@ -19,6 +19,34 @@
     if(!row){row=document.createElement('div');row.setAttribute('data-file-key',key);row.style.cssText='padding:8px 10px;border:1px solid rgba(148,163,184,.2);border-radius:9px;font-size:12px';host.appendChild(row);}
     row.textContent=(file.webkitRelativePath||file.name)+' — '+state+(detail?' · '+detail:'');
   }
+  function driveEndpoint(){return SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-drive-library';}
+  async function uploadLargeToDrive(file,level,category,subject,onProgress){
+    var mime=file.type||(file.name.toLowerCase().endsWith('.zip')?'application/zip':'application/pdf');
+    var response=await fetch(driveEndpoint(),{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({role:'admin',admin_key:adminKey(),action:'upload-init',file_name:file.name,file_size:file.size,mime_type:mime,category:category==='Past Papers'?'Past Papers':'Books and Notes',level:level==='Junior'?'Junior Secondary':'Senior Secondary',class_name:'General',subject:subject||'Unclassified'})});
+    var session=await response.json().catch(function(){return {};});
+    if(!response.ok||!session.upload_url)throw new Error(session.error||'Could not prepare the private Google Drive upload.');
+    await new Promise(function(resolve,reject){
+      var xhr=new XMLHttpRequest();activeDriveXhrs.add(xhr);xhr.open('PUT',session.upload_url);xhr.setRequestHeader('Content-Type',mime);
+      xhr.upload.onprogress=function(e){if(e.lengthComputable&&typeof onProgress==='function')onProgress(e.loaded/e.total*100,e.loaded,e.total);};
+      xhr.onload=function(){activeDriveXhrs.delete(xhr);var saved={};try{saved=JSON.parse(xhr.responseText);}catch(_){}if(xhr.status<200||xhr.status>=300||!saved.id)return reject(new Error(saved.error?.message||'Google Drive did not complete the upload.'));resolve(saved);};
+      xhr.onerror=function(){activeDriveXhrs.delete(xhr);reject(new Error('Network error while uploading to Google Drive. Retry this file.'));};
+      xhr.onabort=function(){activeDriveXhrs.delete(xhr);reject(new Error('Upload cancelled.'));};
+      xhr.send(file);
+    });
+    return {drive:true,name:file.name,folderPath:session.folder_path};
+  }
+  async function syncPrivateDrive(){
+    var endpoint=driveEndpoint(),headers={apikey:SUPABASE_KEY,'Content-Type':'application/json'};
+    var rootResponse=await fetch(endpoint,{method:'POST',headers:headers,body:JSON.stringify({role:'admin',admin_key:adminKey(),action:'folders',parent_id:'root'})});
+    var rootData=await rootResponse.json().catch(function(){return {};});
+    if(!rootResponse.ok)throw new Error(rootData.error||'Could not find the CREST Drive folder.');
+    var root=(rootData.folders||[]).find(function(x){return x.name==='CREST Academy Learning Materials';});
+    if(!root)throw new Error('The CREST Drive learning folder was not found after upload.');
+    var syncResponse=await fetch(endpoint,{method:'POST',headers:headers,body:JSON.stringify({role:'admin',admin_key:adminKey(),action:'sync',root_folder_id:root.id})});
+    var syncData=await syncResponse.json().catch(function(){return {};});
+    if(!syncResponse.ok||!syncData.ok)throw new Error(syncData.error||'Drive upload succeeded, but student library synchronization failed.');
+    return Number(syncData.synchronized||0);
+  }
   function mount(){
     if(!$('normalUploadProgress')||$('largeBookUploadBtn'))return;
     var wrap=document.createElement('div');wrap.id='largeBookUploadPanel';
@@ -29,7 +57,7 @@
       '<button type="button" class="action-btn" id="largeBookFolderBtn" style="background:linear-gradient(90deg,#334155,#475569);margin-top:0"><i class="fa-solid fa-folder-open"></i> Upload Folder</button></div>'+
       '<input type="file" id="largeBookFile" multiple accept=".pdf,.zip,application/pdf,application/zip,application/x-zip-compressed" style="display:none">'+
       '<input type="file" id="largeBookFolder" webkitdirectory directory multiple style="display:none">'+
-      '<p style="font-size:11px;color:var(--text-muted);margin:8px 0 0">PDF and ZIP files · Maximum 200 MB per file · Secure resumable upload · Same book catalogue. Folder names are retained in storage.</p>'+
+      '<p style="font-size:11px;color:var(--text-muted);margin:8px 0 0">PDF and ZIP files · Up to 1 GB per file · Files over 45 MB go directly to private Google Drive; smaller files use the existing catalogue. Folder names are retained.</p>'+
       '<div id="largeBookProgress" style="display:none;margin-top:12px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;margin-bottom:6px"><strong id="largeBookProgressName">Preparing…</strong><strong id="largeBookPercent">0%</strong></div>'+
       '<div style="height:10px;background:rgba(148,163,184,.25);border-radius:99px;overflow:hidden"><div id="largeBookProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width .15s"></div></div>'+
       '<small id="largeBookProgressDetail" style="display:block;color:var(--text-muted);margin-top:6px"></small>'+
@@ -40,7 +68,7 @@
     $('largeBookFolderBtn').addEventListener('click',function(){$('largeBookFolder').click();});
     $('largeBookFile').addEventListener('change',function(){uploadBooks(Array.from($('largeBookFile').files||[]));});
     $('largeBookFolder').addEventListener('change',function(){uploadBooks(Array.from($('largeBookFolder').files||[]));});
-    $('largeBookCancelBtn').addEventListener('click',function(){cancelled=true;if(window.CrestUploadManager)window.CrestUploadManager.cancel();$('largeBookProgressDetail').textContent='Cancellation requested. Completed files remain saved; unfinished files can be retried.';});
+    $('largeBookCancelBtn').addEventListener('click',function(){cancelled=true;if(window.CrestUploadManager)window.CrestUploadManager.cancel();activeDriveXhrs.forEach(function(x){try{x.abort();}catch(_){}});$('largeBookProgressDetail').textContent='Cancellation requested. Completed files remain saved; unfinished files can be retried.';});
   }
   async function uploadBooks(files){
     if(running)return;
@@ -50,12 +78,12 @@
     files.forEach(function(f){
       var ok=/\.pdf$/i.test(f.name)||/\.zip$/i.test(f.name);
       if(!ok)invalid.push(f.name+' (only PDF and ZIP are accepted)');
-      else if(f.size>window.CrestUploadManager.maxBytes)invalid.push(f.name+' (over 200 MB)');
+      else if(f.size>1024*1024*1024)invalid.push(f.name+' (over 1 GB)');
       else if(!f.size)invalid.push(f.name+' (empty file)');
       else valid.push(f);
     });
     if(!valid.length){showStatus('No eligible files found. '+invalid.join('; '),'danger');return;}
-    var totalBytes=valid.reduce(function(n,f){return n+f.size;},0),uploaded=0,skipped=0,failed=[];
+    var totalBytes=valid.reduce(function(n,f){return n+f.size;},0),uploaded=0,skipped=0,failed=[];driveUploaded=0;
     var progressByFile=new Array(valid.length).fill(0),cursor=0,saveChain=Promise.resolve(),reserved=new Set();
     var level=$('bookLevel').value,className='All',category=$('bookCategory').value,type=category==='Past Papers'?'Past Paper':'Book';
     var known=localSubjects[level]||[],syllabus=$('bookSyllabus').value,description=$('bookDesc').value.trim();
@@ -88,7 +116,25 @@
           }
           if(duplicate)reserved.add(duplicate);
           var stored=null;
-          statusRow(file,'UPLOADING','Starting secure resumable transfer');
+          if(file.size>45*1024*1024){
+            try{
+              statusRow(file,'UPLOADING','Uploading directly to private Google Drive');
+              await uploadLargeToDrive(file,level,category,subject,function(p,loaded,total){
+                progressByFile[i]=Math.min(file.size,Number(loaded)||0);
+                refreshProgress('Uploading '+file.name+' to Google Drive · '+Math.round(p)+'%');
+                statusRow(file,'UPLOADING',Math.round(p)+'% · '+human(loaded)+' / '+human(total)+' · Google Drive');
+              });
+              driveUploaded++;uploaded++;progressByFile[i]=file.size;
+              statusRow(file,'COMPLETE','Uploaded privately to Google Drive; awaiting student-library sync');
+              refreshProgress(file.name+' uploaded to Drive');
+              continue;
+            }catch(driveError){
+              failed.push(file.name+': '+(driveError.message||String(driveError)));
+              statusRow(file,'FAILED',driveError.message||String(driveError));
+              continue;
+            }
+          }
+          statusRow(file,'UPLOADING','Starting secure resumable Supabase transfer');
           refreshProgress('Uploading '+file.name);
           try{
             stored=await window.CrestUploadManager.upload(file,function(p,loaded,total,speed){
@@ -125,7 +171,11 @@
         }
       }
       await Promise.all(Array.from({length:Math.min(5,valid.length)},function(){return worker();}));
-      var message='Quick Upload finished: '+uploaded+' uploaded, '+skipped+' duplicates skipped, '+failed.length+' failed.';
+      if(driveUploaded){
+        try{var syncedCount=await syncPrivateDrive();showStatus(driveUploaded+' large file(s) uploaded to private Google Drive and '+syncedCount+' file(s) synchronized to the student library.','success');}
+        catch(syncError){failed.push('Student library sync: '+(syncError.message||String(syncError)));}
+      }
+      var message='Quick Upload finished: '+uploaded+' uploaded ('+driveUploaded+' to Google Drive), '+skipped+' duplicates skipped, '+failed.length+' failed.';
       if(cancelled)message='Upload cancelled. '+message;
       if(failed.length)message+=' '+failed.join(' | ');
       showStatus(message,failed.length?'danger':'success');
