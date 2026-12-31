@@ -129,6 +129,7 @@
               refreshProgress(file.name+' uploaded to Drive');
               continue;
             }catch(driveError){
+              if(duplicate)reserved.delete(duplicate);
               failed.push(file.name+': '+(driveError.message||String(driveError)));
               statusRow(file,'FAILED',driveError.message||String(driveError));
               continue;
