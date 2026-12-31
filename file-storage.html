@@ -61,7 +61,7 @@ $('connectGoogle').onclick=connectGoogle;
 $('driveUpload').onclick=async()=>{try{$('driveUpload').disabled=true;setDriveProgress('Preparing secure Google Drive upload…');await uploadDrive()}catch(e){setDriveProgress(e.message)}finally{$('driveUpload').disabled=false}};
 $('driveSync').onclick=syncDrive;
 $('driveCheck').onclick=checkDrive;
-$('upload').onclick=async()=>{try{$('upload').disabled=true;await upload()}catch(e){say(e.message)}finally{$('upload').disabled=!role}};
+$('upload').onclick=async()=>{try{$('upload').disabled=true;await upload()}catch(e){say(e.message)}finally{$('upload').disabled=role==='admin'?currentBucket()!=='crest-private-records':!role}};
 $('list').onclick=async()=>{try{await load()}catch(e){say(e.message)}};
 $('refresh').onclick=()=> $('list').click();
 $('root').onclick=()=>{$('prefix').value='';$('list').click()};
