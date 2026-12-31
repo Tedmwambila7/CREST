@@ -208,7 +208,7 @@
       <a href="index.html" class="back-btn"><i class="fa-solid fa-arrow-left-long"></i> Exit Console Directory</a>
       <a class="back-btn" style="cursor:pointer;" onclick="adminSignOut()"><i class="fa-solid fa-right-from-bracket"></i> Sign out</a>
     </div>
-  <a href="virtual-classroom.html" style="display:inline-flex;align-items:center;gap:9px;margin:0 0 24px;padding:12px 18px;border-radius:12px;background:#123452;border:1px solid rgba(56,189,248,.35);color:#7dd3fc;text-decoration:none;font-weight:700">Virtual Classroom</a><a href="file-storage.html?v=20261230fix1" style="display:inline-flex;align-items:center;gap:9px;margin:0 0 24px;padding:12px 18px;border-radius:12px;background:#123452;border:1px solid rgba(56,189,248,.35);color:#7dd3fc;text-decoration:none;font-weight:700"><i class="fa-solid fa-cloud-arrow-up"></i> Secure File Centre</a></header>
+  <a href="virtual-classroom.html" style="display:inline-flex;align-items:center;gap:9px;margin:0 0 24px;padding:12px 18px;border-radius:12px;background:#123452;border:1px solid rgba(56,189,248,.35);color:#7dd3fc;text-decoration:none;font-weight:700">Virtual Classroom</a><a href="file-storage.html?v=20261231audit1" style="display:inline-flex;align-items:center;gap:9px;margin:0 0 24px;padding:12px 18px;border-radius:12px;background:#123452;border:1px solid rgba(56,189,248,.35);color:#7dd3fc;text-decoration:none;font-weight:700"><i class="fa-solid fa-cloud-arrow-up"></i> Secure File Centre</a></header>
 
 
   <!-- ONLINE EXAMINATIONS: teacher review workspace -->
@@ -3322,21 +3322,6 @@ window.crestVideoAdminList=async function(){
  btn.addEventListener('click',load);load();
 })();
 </script>
-<script>
-(function(){
- const $=id=>document.getElementById(id), endpoint=SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-drive-library', oauth=SUPABASE_URL.replace(/\\/+$/,'')+'/functions/v1/crest-google-drive-oauth';
- async function post(url,body){const r=await fetch(url,{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||'Request failed ('+r.status+').');return d;}
- function status(s,ok){const e=$('crestDriveStatus');e.textContent=s;e.className='status-msg '+(ok?'success':'danger');e.style.display='block';}
- async function check(){try{const d=await post(endpoint,{role:'admin',admin_key:adminKey(),action:'status'});$('crestDriveConnection').innerHTML=d.connected?'<span style="color:#10b981;font-weight:700">Connected · '+String(d.email||'Google account')+'</span>':'<span style="color:#f59e0b;font-weight:700">Not connected yet</span>';if(d.connected)$('crestDriveConnect').textContent='Reconnect Google Drive';}catch(e){$('crestDriveConnection').textContent=e.message;}}
- $('crestDriveCheck').addEventListener('click',check);
- $('crestDriveConnect').addEventListener('click',async function(){this.disabled=true;status('Preparing secure Google connection…',true);try{const d=await post(oauth,{admin_key:adminKey()});if(!d.authorization_url)throw new Error('Google did not return an authorization link.');location.href=d.authorization_url;}catch(e){status(e.message,false);this.disabled=false;}});
- let previewCount=0;
- const rootId=()=> $('crestDriveRootId').value.trim();
- $('crestDrivePreview').addEventListener('click',async function(){const root=rootId();if(!root){status('Paste the ID of your CREST learning-materials root folder first.',false);return;}this.disabled=true;this.textContent='Checking filenames…';$('crestDriveOrganize').disabled=true;$('crestDriveOrganizePreview').textContent='Scanning files and preparing proposed destinations…';try{const d=await post(endpoint,{role:'admin',admin_key:adminKey(),action:'organize-preview',root_folder_id:root});previewCount=Number(d.total||0);const sample=(d.files||[]).slice(0,12).map(x=>x.name+' → '+x.path).join('\\n');$('crestDriveOrganizePreview').textContent='Files found: '+previewCount+'\\nDestination folders: '+Number(d.folders||0)+(sample?'\\n\\nPreview (first 12):\\n'+sample:'');$('crestDriveOrganize').disabled=!previewCount;status('Preview ready. Check the proposed folders before organizing.',true);}catch(e){previewCount=0;$('crestDriveOrganizePreview').textContent='';status(e.message,false);}finally{this.disabled=false;this.textContent='Preview automatic folders';}});
- $('crestDriveOrganize').addEventListener('click',async function(){const root=rootId();if(!root||!previewCount)return;if(!confirm('Move '+previewCount+' Google Drive files into automatically created subject and class folders? Files will not be deleted.'))return;this.disabled=true;this.textContent='Organizing…';$('crestDrivePreview').disabled=true;status('Creating folders and organizing Drive files. Please keep this page open.',true);try{const d=await post(endpoint,{role:'admin',admin_key:adminKey(),action:'organize',root_folder_id:root});status(d.message||'Drive organization complete.',true);const synced=await post(endpoint,{role:'admin',admin_key:adminKey(),action:'sync',root_folder_id:root});$('crestDriveSummary').textContent='Organized and synchronized '+Number(synced.synchronized||0)+' files · '+new Date().toLocaleString();previewCount=0;$('crestDriveOrganizePreview').textContent='Organization completed. Run Preview automatic folders again to check the result.';}catch(e){status(e.message,false);}finally{this.disabled=true;this.textContent='Organize files in Drive';$('crestDrivePreview').disabled=false;}});
- $('crestDriveSync').addEventListener('click',async function(){const root=rootId();if(!root){status('Paste the ID of your CREST learning-materials root folder first.',false);return;}this.disabled=true;this.textContent='Synchronizing…';status('Reading private Drive folders and updating the CREST catalogue. Please keep this page open.',true);try{const d=await post(endpoint,{role:'admin',admin_key:adminKey(),action:'sync',root_folder_id:root});status(d.message||'Synchronization complete.',true);$('crestDriveSummary').textContent='Last synchronized: '+new Date().toLocaleString();}catch(e){status(e.message,false);}finally{this.disabled=false;this.textContent='Synchronize Drive folders';}});
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',check);else check();
-})();
-</script>
+
 </body>
 </html>
